@@ -120,7 +120,20 @@ func TestRunEndToEndOfflineFixtures(t *testing.T) {
 		case "/podcast.xml":
 			_, _ = w.Write([]byte(`<?xml version="1.0"?><rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel><item><title>Episode 94</title><link>https://linuxmatters.sh/episode/94</link><pubDate>Mon, 23 Nov 2026 08:00:00 +0000</pubDate><itunes:episode>94</itunes:episode><itunes:duration>38:00</itunes:duration><itunes:subtitle>Linux Matters episode summary.</itunes:subtitle></item></channel></rss>`))
 		case "/blog.xml":
-			_, _ = w.Write([]byte(`<?xml version="1.0"?><rss version="2.0"><channel><item><title>Portfolio Launch</title><link>https://wimpysworld.com/posts/launch</link><pubDate>Mon, 23 Nov 2026 10:00:00 +0000</pubDate><description>Launching wimpys.world.</description></item></channel></rss>`))
+			var b strings.Builder
+			b.WriteString(`<?xml version="1.0"?><rss version="2.0"><channel>`)
+			for i := 1; i <= 12; i++ {
+				pub := fixedNow.Add(-time.Duration(i) * 24 * time.Hour).Format(time.RFC1123Z)
+				b.WriteString(`<item><title>Blog Post `)
+				b.WriteString(strings.Repeat("I", i))
+				b.WriteString(`</title><link>https://blog.wimpys.world/posts/post-`)
+				b.WriteString(time.Date(2026, 11, 24-i, 10, 0, 0, 0, time.UTC).Format("20060102"))
+				b.WriteString(`/</link><pubDate>`)
+				b.WriteString(pub)
+				b.WriteString(`</pubDate><description>Launching wimpys.world.</description></item>`)
+			}
+			b.WriteString(`</channel></rss>`)
+			_, _ = w.Write([]byte(b.String()))
 		default:
 			http.NotFound(w, r)
 		}
@@ -250,8 +263,11 @@ site:
 	if len(got.Links) != 2 || got.Links[0].Badge != "195 online" || got.Links[1].Badge != "1 active" {
 		t.Errorf("unexpected links enrichment: %+v", got.Links)
 	}
-	if len(got.Media) != 2 {
-		t.Errorf("len(Media) = %d, want 2", len(got.Media))
+	if len(got.Media) != 1 || got.Media[0].Kind != "episode" {
+		t.Errorf("len(Media) = %d, want 1 episode only: %+v", len(got.Media), got.Media)
+	}
+	if len(got.Blog) != 10 {
+		t.Errorf("len(Blog) = %d, want 10", len(got.Blog))
 	}
 	for _, rel := range []string{"vendor/pixi.min.mjs", "vendor/pixi.LICENSE"} {
 		if _, err := os.Stat(filepath.Join(outDir, rel)); err != nil {
@@ -432,8 +448,11 @@ site:
 	if len(got.Links) != 1 || len(got.Links[0].Sponsors) != 1 || got.Links[0].Badge != "5 active" {
 		t.Errorf("expected cached GitHub link sponsors/badge restored: %+v", got.Links)
 	}
-	if len(got.Media) != 1 || got.Media[0].Title != "Fresh Blog Post" {
-		t.Errorf("expected fresh live blog post alongside cached GitHub data: %+v", got.Media)
+	if len(got.Media) != 0 {
+		t.Errorf("expected empty Media when only blog feed is enabled, got: %+v", got.Media)
+	}
+	if len(got.Blog) != 1 || got.Blog[0].Title != "Fresh Blog Post" {
+		t.Errorf("expected fresh live blog post alongside cached GitHub data: %+v", got.Blog)
 	}
 	if _, err := os.Stat(cacheFile); err != nil {
 		t.Errorf("expected cache file written at %q: %v", cacheFile, err)

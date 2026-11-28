@@ -50,6 +50,7 @@ type SiteData struct {
 	Packages     []PackageHostCard `json:"packages"`
 	Links        []LinkCard        `json:"links"`
 	Media        []MediaCard       `json:"media"`
+	Blog         []MediaCard       `json:"blog"`
 }
 
 // BioSegment represents either plain text or a link within a bio paragraph.

@@ -556,6 +556,10 @@ site:
 		t.Errorf("unexpected site config: %+v", cfg.Site)
 	}
 
+	if parsed, err := Parse([]byte("site:\n  default_deck: \" BLOG \"\n")); err != nil || parsed.Site.DefaultDeck != SiteDeckBlog {
+		t.Errorf("Parse site.default_deck=BLOG failed: cfg=%+v err=%v", parsed, err)
+	}
+
 	// Custom site.links[].stats validation: valid pair passes, empty label or value fails.
 	if parsed, err := Parse([]byte("site:\n  links:\n    - title: Demo\n      url: https://example.com\n      stats:\n        - label: Focus\n          value: Linux\n")); err != nil || len(parsed.Site.Links[0].Stats) != 1 {
 		t.Errorf("Parse valid site.links.stats failed: %v", err)

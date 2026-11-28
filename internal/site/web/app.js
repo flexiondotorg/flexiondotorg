@@ -4,6 +4,7 @@ const DECKS = [
   { key: 'projects', label: 'Projects', accent: 'mauve' },
   { key: 'links', label: 'Links', accent: 'blue' },
   { key: 'media', label: 'Media', accent: 'teal' },
+  { key: 'blog', label: 'Blog', accent: 'peach' },
 ];
 
 // Portrait 5:7 Top Trumps playing-card geometry (logical px, baked at 2x).
@@ -374,7 +375,13 @@ function deckItems(deckKey) {
     return state.data.links || [];
   }
   if (deckKey === 'media') {
-    return state.data.media || [];
+    return (state.data.media || []).filter((item) => item && item.kind !== 'post');
+  }
+  if (deckKey === 'blog') {
+    if (Array.isArray(state.data.blog) && state.data.blog.length > 0) {
+      return state.data.blog;
+    }
+    return (state.data.media || []).filter((item) => item && item.kind === 'post');
   }
   return [];
 }
@@ -451,6 +458,7 @@ function canvasToTexture(canvas) {
     resolution: TEX_SCALE,
     scaleMode: 'linear',
     autoGenerateMipmaps: true,
+    maxAnisotropy: 4,
   });
   return new PIXI.Texture({ source });
 }
@@ -828,11 +836,11 @@ function extractCardTopTrumpsModel(deckKey, item, p) {
 
   return {
     accent,
-    topLeft: item.category || 'Media',
+    topLeft: item.category || (deckKey === 'blog' ? 'Blog' : 'Media'),
     dotColor: accent,
     topBadge: item.badge || '',
     topBadgeFresh: false,
-    title: item.title || 'Media',
+    title: item.title || (deckKey === 'blog' ? 'Blog Post' : 'Media'),
     desc: item.summary || item.subtitle || '',
     rows,
   };
@@ -1030,7 +1038,7 @@ function drawCardFaceToCanvas(canvas, deckKey, item, p, artwork) {
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  // Tapered Catppuccin top-edge highlight following CARD_RADIUS corners
+  // Tapered Catppuccin top-edge highlight with baked optical feather following CARD_RADIUS corners
   const topGrad = ctx.createLinearGradient(0.75, 0, CARD_W - 0.75, 0);
   topGrad.addColorStop(0, hexToRgba(p.mauve, 0));
   topGrad.addColorStop(0.1, p.mauve);
@@ -1043,8 +1051,15 @@ function drawCardFaceToCanvas(canvas, deckKey, item, p, artwork) {
   ctx.lineTo(CARD_W - 0.75 - CARD_RADIUS, 0.75);
   ctx.arcTo(CARD_W - 0.75, 0.75, CARD_W - 0.75, 0.75 + CARD_RADIUS, CARD_RADIUS);
   ctx.strokeStyle = topGrad;
-  ctx.lineWidth = 1.5;
+  ctx.lineCap = 'round';
+  ctx.save();
+  ctx.globalAlpha = 0.32;
+  ctx.lineWidth = 2.4;
   ctx.stroke();
+  ctx.globalAlpha = 0.95;
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.restore();
 
   ctx.restore();
 }
@@ -1473,9 +1488,12 @@ function measureLayout() {
   const spacerRect = els.scrollSpacer ? els.scrollSpacer.getBoundingClientRect() : { top: 96 };
   const originY = Math.round(spacerRect.top + window.scrollY);
 
+  const deckCount = DECKS.length;
   const narrow = viewportW < 600;
-  const deckGap = narrow ? 14 : 28;
-  const deckW = narrow ? Math.max(78, Math.min(92, Math.floor((viewportW - 36 - deckGap * 2) / 3))) : 104;
+  const deckGap = narrow ? 10 : 28;
+  const deckW = narrow
+    ? Math.max(68, Math.min(92, Math.floor((viewportW - 28 - deckGap * (deckCount - 1)) / deckCount)))
+    : 104;
   const deckH = Math.round(deckW * (CARD_H / CARD_W));
 
   const usableW = Math.min(1260, Math.max(260, viewportW - (narrow ? 24 : 56)));
@@ -1671,7 +1689,7 @@ function buildDecks(preserveCounts) {
       pressBounce: 0,
       recoil: 0,
       catchBump: 0,
-      rot: (idx - 1) * 0.022,
+      rot: (idx - (DECKS.length - 1) / 2) * 0.018,
     };
     syncDeckVisual(drec, p, 0, true);
     state.deckRecords.push(drec);
@@ -2147,6 +2165,9 @@ function buildCardAriaLabel(deckKey, item) {
   if (deckKey === 'links') {
     return `${item.title} (${item.category || 'Link'})${item.badge ? `, ${item.badge}` : ''}. Open details.`;
   }
+  if (deckKey === 'blog') {
+    return `${item.title} (${item.category || 'Blog'})${item.badge ? `, ${item.badge}` : ''}. Open details.`;
+  }
   return `${item.title} (${item.category || 'Media'})${item.badge ? `, ${item.badge}` : ''}. Open details.`;
 }
 
@@ -2205,7 +2226,7 @@ function updateDeckSelectionStyles() {
 }
 
 function normalizeDeckKey(raw) {
-  const clean = String(raw || '').toLowerCase().replace(/^#/, '').trim();
+  const clean = String(raw || '').toLowerCase().replace(/^#/, '').replace(/\/+$/, '').trim();
   return DECKS.some((d) => d.key === clean) ? clean : '';
 }
 
@@ -2400,7 +2421,8 @@ function onTick(ticker) {
   const deckScale = Math.max(0.32, (deckW / CARD_W) * cardScale);
   const selectedKey = effectiveDeckKey();
 
-  // 1. Animate 3 physical playing-card decks + live stack thickness
+  // 1. Animate physical playing-card decks + live stack thickness
+  const deckCenterIdx = (state.deckRecords.length - 1) / 2;
   for (let i = 0; i < state.deckRecords.length; i += 1) {
     const drec = state.deckRecords[i];
     const isHovered = state.hoveredDeckKey === drec.deck.key;
@@ -2422,7 +2444,8 @@ function onTick(ticker) {
     const hoverLift = drec.remainingCount > 0 ? -4 : -2;
     const targetScale = reduced ? 1 : (isHovered ? 1.045 : (isSelected ? 1.015 : 1)) - drec.pressBounce * 0.035;
     const targetY = drec.homeY + (reduced ? 0 : (isHovered ? hoverLift : 0) + bounceOffset);
-    const targetRot = reduced ? 0 : (isHovered ? (i - 1) * 0.035 : (i - 1) * 0.018);
+    const fanOffset = i - deckCenterIdx;
+    const targetRot = reduced ? 0 : (isHovered ? fanOffset * 0.028 : fanOffset * 0.015);
 
     drec.scale += (targetScale - drec.scale) * Math.min(1, dt * 14);
     drec.container.y += (targetY - drec.container.y) * Math.min(1, dt * 14);
@@ -3550,8 +3573,8 @@ function buildModalHeader(deckKey, item, primaryURL) {
       row.appendChild(el('span', 'modal-eyebrow', item.host_label));
     }
     titleCol.appendChild(row);
-  } else if (deckKey === 'media') {
-    const parts = [item.category || 'Media'];
+  } else if (deckKey === 'media' || deckKey === 'blog') {
+    const parts = [item.category || (deckKey === 'blog' ? 'Blog' : 'Media')];
     if (item.episode) {
       parts.push(`Episode #${item.episode}`);
     }
@@ -3576,7 +3599,7 @@ function buildModalContent(deckKey, item) {
       : ((item.repo_url && isSafeURL(item.repo_url)) ? item.repo_url : '');
   } else if (deckKey === 'links') {
     primaryURL = item.url && isSafeURL(item.url) ? item.url : '';
-  } else if (deckKey === 'media') {
+  } else if (deckKey === 'media' || deckKey === 'blog') {
     if (item.kind === 'podcast-hub' || item.kind === 'blog-hub') {
       primaryURL = (item.site_url && isSafeURL(item.site_url)) ? item.site_url : item.url;
     } else {
@@ -3734,7 +3757,7 @@ function buildModalContent(deckKey, item) {
       pastSec.appendChild(list);
       scroll.appendChild(pastSec);
     }
-  } else if (deckKey === 'media') {
+  } else if (deckKey === 'media' || deckKey === 'blog') {
     const mediaStats = el('div', 'detail-stats');
     if (item.episode) {
       mediaStats.appendChild(el('span', 'detail-stat', `#${item.episode}`));
@@ -3775,7 +3798,7 @@ function buildModalContent(deckKey, item) {
     if (item.kind === 'episode') {
       primaryLabel = 'Episode Page ↗';
     } else if (item.kind === 'post') {
-      primaryLabel = 'Read Post ↗';
+      primaryLabel = 'Read full post ↗';
     } else if (item.kind === 'podcast-hub') {
       primaryLabel = 'Visit Linux Matters ↗';
       primaryHref = (item.site_url && isSafeURL(item.site_url)) ? item.site_url : item.url;
@@ -3787,7 +3810,8 @@ function buildModalContent(deckKey, item) {
     }
     mediaActions.appendChild(linkEl(primaryHref, 'action-btn is-primary', primaryLabel));
     if (item.site_url && item.site_url !== primaryHref && isSafeURL(item.site_url)) {
-      mediaActions.appendChild(linkEl(item.site_url, 'action-btn', `All ${item.category || 'Entries'} ↗`));
+      const archiveLabel = item.kind === 'post' ? 'All Blog Posts ↗' : `All ${item.category || 'Entries'} ↗`;
+      mediaActions.appendChild(linkEl(item.site_url, 'action-btn', archiveLabel));
     }
     scroll.appendChild(mediaActions);
 
@@ -3950,7 +3974,7 @@ function applyBackFaceBranding(deckKey, item) {
     els.flipBack.dataset.cardBrand = 'linux-matters';
     return;
   }
-  if (deckKey === 'links' || (deckKey === 'media' && item && item.accent)) {
+  if (deckKey === 'links' || ((deckKey === 'media' || deckKey === 'blog') && item && item.accent)) {
     const acc = String((item && item.accent) || '').toLowerCase().trim();
     if (acc) {
       els.flipBack.dataset.cardAccent = acc;
@@ -4217,9 +4241,12 @@ function bindEvents() {
   window.addEventListener('beforeunload', stopActiveMediaPlayer);
 
   window.addEventListener('hashchange', () => {
-    const fromHash = normalizeDeckKey(window.location.hash);
-    if (fromHash && fromHash !== effectiveDeckKey()) {
-      switchDeck(fromHash, { syncHash: false });
+    const rawHash = String(window.location.hash || '').replace(/^#/, '').trim();
+    const target = rawHash
+      ? normalizeDeckKey(rawHash)
+      : (normalizeDeckKey(state.data && state.data.default_deck) || 'projects');
+    if (target && target !== effectiveDeckKey()) {
+      switchDeck(target, { syncHash: false });
     }
   });
 

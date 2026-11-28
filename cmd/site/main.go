@@ -25,6 +25,7 @@ var version = "dev"
 const (
 	defaultRunTimeout  = 2 * time.Minute
 	defaultHTTPTimeout = 30 * time.Second
+	siteBlogMaxItems   = 10
 )
 
 type cliOptions struct {
@@ -119,9 +120,9 @@ func run(ctx context.Context, args []string, deps runtimeDeps) error {
 	logProgress("fetching Discord, social profiles, and media feeds...")
 	discordStatus := fetchDiscordStatus(ctx, deps.httpClient, cfg.Discord, deps.stderr)
 	socialProfiles := fetchSocialProfiles(ctx, deps.httpClient, cfg.Site.Links, deps.socialFetcher, deps.stderr)
-	podcastItems := fetchFeed(ctx, deps.httpClient, cfg.Feeds.Podcast, "podcast", deps.stderr)
-	blogItems := fetchFeed(ctx, deps.httpClient, cfg.Feeds.Blog, "blog", deps.stderr)
-	youtubeItems := fetchFeed(ctx, deps.httpClient, cfg.Feeds.YouTube, "youtube", deps.stderr)
+	podcastItems := fetchFeed(ctx, deps.httpClient, cfg.Feeds.Podcast, "podcast", 0, deps.stderr)
+	blogItems := fetchFeed(ctx, deps.httpClient, cfg.Feeds.Blog, "blog", siteBlogMaxItems, deps.stderr)
+	youtubeItems := fetchFeed(ctx, deps.httpClient, cfg.Feeds.YouTube, "youtube", 0, deps.stderr)
 
 	logProgress("building portfolio site data...")
 	siteData, err := site.Build(site.Input{
@@ -399,12 +400,14 @@ func fetchFeed(
 	httpClient *http.Client,
 	feedCfg *config.FeedConfig,
 	label string,
+	minItems int,
 	stderr io.Writer,
 ) []rss.Item {
 	if feedCfg == nil || !feedCfg.Enabled {
 		return nil
 	}
-	items, err := rss.Fetch(ctx, httpClient, feedCfg.URL, feedCfg.MaxItems)
+	limit := max(feedCfg.MaxItems, minItems)
+	items, err := rss.Fetch(ctx, httpClient, feedCfg.URL, limit)
 	if err != nil {
 		fmt.Fprintf(stderr, "warning: %s feed fetch failed: %v\n", label, err)
 		return nil

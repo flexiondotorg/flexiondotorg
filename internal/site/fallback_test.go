@@ -81,8 +81,11 @@ func TestMergeFallbackRestoresFullGitHubOutage(t *testing.T) {
 		},
 		Media: []MediaCard{
 			{ID: "ep-94", Kind: "episode", Title: "Episode 94"},
-			{ID: "post-1", Kind: "post", Title: "Old Post"},
+			{ID: "post-legacy", Kind: "post", Title: "Legacy Media Post"},
 			{ID: "vid-1", Kind: "video", Title: "Disabled Video"},
+		},
+		Blog: []MediaCard{
+			{ID: "post-1", Kind: "post", Title: "Old Post"},
 		},
 	}
 
@@ -114,7 +117,8 @@ func TestMergeFallbackRestoresFullGitHubOutage(t *testing.T) {
 				Stats: []StatRow{{Label: "SITE", Value: "wimpysworld.io"}},
 			},
 		},
-		Media: []MediaCard{
+		Media: []MediaCard{},
+		Blog: []MediaCard{
 			{ID: "post-new", Kind: "post", Title: "Fresh Blog Post"},
 		},
 	}
@@ -147,17 +151,33 @@ func TestMergeFallbackRestoresFullGitHubOutage(t *testing.T) {
 	if current.Links[0].Title != "Updated GitHub Title" || len(current.Links[0].Sponsors) != 1 {
 		t.Errorf("expected link copy preserved and sponsors restored: %+v", current.Links[0])
 	}
-	if len(current.Media) != 2 {
-		t.Fatalf("len(Media) = %d, want 2 (fresh post + restored episode, no disabled video): %+v", len(current.Media), current.Media)
+	if len(current.Media) != 1 || current.Media[0].Title != "Episode 94" {
+		t.Fatalf("unexpected merged media (want restored episode only, no posts or disabled video): %+v", current.Media)
 	}
-	if current.Media[0].Title != "Fresh Blog Post" || current.Media[1].Title != "Episode 94" {
-		t.Errorf("unexpected merged media: %+v", current.Media)
+	if len(current.Blog) != 1 || current.Blog[0].Title != "Fresh Blog Post" || report.BlogRestored != 0 {
+		t.Fatalf("unexpected merged blog (fresh blog should be preserved): blog=%+v restored=%d", current.Blog, report.BlogRestored)
 	}
 	if current.Profile.Title != "Fresh Title" {
 		t.Errorf("profile title overwritten: %q", current.Profile.Title)
 	}
 	if report.Summary() == "" {
 		t.Error("expected non-empty fallback summary")
+	}
+
+	// Verify blog outage restores from fallback.Blog and falls back to legacy fallback.Media posts.
+	blogOutage := &SiteData{}
+	blogReport := MergeFallback(blogOutage, fallback, enabled)
+	if blogReport.BlogRestored != 1 || len(blogOutage.Blog) != 1 || blogOutage.Blog[0].Title != "Old Post" {
+		t.Errorf("expected blog outage to restore from fallback.Blog: report=%+v blog=%+v", blogReport, blogOutage.Blog)
+	}
+	legacyOutage := &SiteData{}
+	legacyFallback := &SiteData{Media: fallback.Media}
+	legacyReport := MergeFallback(legacyOutage, legacyFallback, enabled)
+	if legacyReport.BlogRestored != 1 || len(legacyOutage.Blog) != 1 || legacyOutage.Blog[0].Title != "Legacy Media Post" {
+		t.Errorf("expected legacy fallback to restore posts into Blog: report=%+v blog=%+v", legacyReport, legacyOutage.Blog)
+	}
+	if len(legacyOutage.Media) != 1 || legacyOutage.Media[0].Kind != "episode" {
+		t.Errorf("expected legacy fallback not to leak posts into Media: %+v", legacyOutage.Media)
 	}
 }
 

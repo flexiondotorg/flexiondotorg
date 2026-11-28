@@ -430,17 +430,20 @@ site:
 	if len(data.Links[3].PastSponsors) != 1 || data.Links[3].PastSponsors[0].Login != "carol" {
 		t.Fatalf("past sponsors handles not populated: %+v", data.Links[3].PastSponsors)
 	}
-	if len(data.Media) != 2 {
-		t.Fatalf("len(Media) = %d, want 2 (1 episode + 1 post)", len(data.Media))
+	if len(data.Media) != 1 {
+		t.Fatalf("len(Media) = %d, want 1 (1 episode, no blog posts)", len(data.Media))
 	}
 	if data.Media[0].Kind != "episode" || len(data.Media[0].SubscribeLinks) != 2 || data.Media[0].AudioURL != "https://audio.linuxmatters.net/LMP94.mp3" {
 		t.Fatalf("unexpected podcast episode card: %+v", data.Media[0])
 	}
-	if data.Media[1].Kind != "post" || strings.Contains(data.Media[1].Summary, "<p>") || strings.Contains(data.Media[1].Summary, "<b>") {
-		t.Fatalf("blog summary did not strip HTML tags: %q", data.Media[1].Summary)
+	if len(data.Blog) != 1 {
+		t.Fatalf("len(Blog) = %d, want 1", len(data.Blog))
 	}
-	if !strings.Contains(data.Media[1].SpeechText, "Building Static Sites in Go.") || strings.Contains(data.Media[1].SpeechText, "fmt.Println") {
-		t.Fatalf("blog speech text did not strip code blocks cleanly: %q", data.Media[1].SpeechText)
+	if data.Blog[0].Kind != "post" || strings.Contains(data.Blog[0].Summary, "<p>") || strings.Contains(data.Blog[0].Summary, "<b>") {
+		t.Fatalf("blog summary did not strip HTML tags: %q", data.Blog[0].Summary)
+	}
+	if !strings.Contains(data.Blog[0].SpeechText, "Building Static Sites in Go.") || strings.Contains(data.Blog[0].SpeechText, "fmt.Println") {
+		t.Fatalf("blog speech text did not strip code blocks cleanly: %q", data.Blog[0].SpeechText)
 	}
 
 	outDir := t.TempDir()
@@ -530,7 +533,7 @@ site:
 		`href="#projects" data-deck-nav="projects" aria-current="page"`,
 		`href="#links" data-deck-nav="links"`,
 		`href="#media" data-deck-nav="media"`,
-		`href="https://blog.wimpys.world"`,
+		`href="#blog" data-deck-nav="blog"`,
 		`class="header-utility header-github-btn"`,
 		`href="https://github.com/flexiondotorg"`,
 	} {
@@ -582,6 +585,15 @@ site:
 	}
 	if !strings.Contains(appJS, "blog.wimpys.world") {
 		t.Errorf("app.js missing blog.wimpys.world fallback host")
+	}
+	for _, wantJS := range []string{
+		"maxAnisotropy: 4",
+		"key: 'blog'",
+		"Read full post",
+	} {
+		if !strings.Contains(appJS, wantJS) {
+			t.Errorf("app.js missing expected snippet %q", wantJS)
+		}
 	}
 }
 

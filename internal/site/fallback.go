@@ -25,6 +25,7 @@ type FallbackReport struct {
 	StatsRestored      bool
 	LinksRestored      int
 	MediaKindsRestored []string
+	BlogRestored       int
 }
 
 // Used reports whether any section relied on fallback data.
@@ -34,7 +35,8 @@ func (r FallbackReport) Used() bool {
 		r.PackagesRestored ||
 		r.StatsRestored ||
 		r.LinksRestored > 0 ||
-		len(r.MediaKindsRestored) > 0
+		len(r.MediaKindsRestored) > 0 ||
+		r.BlogRestored > 0
 }
 
 // Summary formats a compact human-readable description of restored sections.
@@ -57,6 +59,9 @@ func (r FallbackReport) Summary() string {
 	}
 	if len(r.MediaKindsRestored) > 0 {
 		parts = append(parts, "media restored ("+strings.Join(r.MediaKindsRestored, ", ")+")")
+	}
+	if r.BlogRestored > 0 {
+		parts = append(parts, fmt.Sprintf("%d blog posts restored", r.BlogRestored))
 	}
 	return strings.Join(parts, ", ")
 }
@@ -160,6 +165,7 @@ func MergeFallback(current, fallback *SiteData, enabledMediaKinds map[string]boo
 	mergeStats(current, fallback, &report)
 	mergeLinks(current, fallback, &report)
 	mergeMedia(current, fallback, enabledMediaKinds, &report)
+	mergeBlog(current, fallback, enabledMediaKinds, &report)
 	return report
 }
 
@@ -396,7 +402,7 @@ func mergeMedia(current, fallback *SiteData, enabledKinds map[string]bool, repor
 
 	restoredKinds := make(map[string]bool)
 	for _, prev := range fallback.Media {
-		if prev.Kind == "" || haveKind[prev.Kind] {
+		if prev.Kind == "" || prev.Kind == "post" || haveKind[prev.Kind] {
 			continue
 		}
 		if enabledKinds != nil && !enabledKinds[prev.Kind] {
@@ -408,4 +414,25 @@ func mergeMedia(current, fallback *SiteData, enabledKinds map[string]bool, repor
 			report.MediaKindsRestored = append(report.MediaKindsRestored, prev.Kind)
 		}
 	}
+}
+
+func mergeBlog(current, fallback *SiteData, enabledKinds map[string]bool, report *FallbackReport) {
+	if len(current.Blog) > 0 {
+		return
+	}
+	if enabledKinds != nil && !enabledKinds["post"] {
+		return
+	}
+	if len(fallback.Blog) > 0 {
+		current.Blog = slices.Clone(fallback.Blog)
+		report.BlogRestored = len(current.Blog)
+		return
+	}
+	for _, prev := range fallback.Media {
+		if prev.Kind != "post" {
+			continue
+		}
+		current.Blog = append(current.Blog, prev)
+	}
+	report.BlogRestored = len(current.Blog)
 }

@@ -35,6 +35,8 @@ const (
 	SiteDeckLinks = "links"
 	// SiteDeckMedia selects the Media card deck on initial load.
 	SiteDeckMedia = "media"
+	// SiteDeckBlog selects the Blog card deck on initial load.
+	SiteDeckBlog = "blog"
 
 	defaultMaxItems                = 5
 	defaultContributionsWindowDays = 180
@@ -662,12 +664,12 @@ func (c *Config) applySiteDefaultsAndValidate() error {
 		deck = SiteDeckProjects
 	}
 	switch deck {
-	case SiteDeckProjects, SiteDeckLinks, SiteDeckMedia:
+	case SiteDeckProjects, SiteDeckLinks, SiteDeckMedia, SiteDeckBlog:
 		c.Site.DefaultDeck = deck
 	default:
 		return fmt.Errorf(
-			"site.default_deck must be one of %q, %q, or %q, got %q",
-			SiteDeckProjects, SiteDeckLinks, SiteDeckMedia, c.Site.DefaultDeck,
+			"site.default_deck must be one of %q, %q, %q, or %q, got %q",
+			SiteDeckProjects, SiteDeckLinks, SiteDeckMedia, SiteDeckBlog, c.Site.DefaultDeck,
 		)
 	}
 

@@ -39,7 +39,7 @@ func Build(in Input) (*SiteData, error) {
 	cfg := in.Config
 	defaultDeck := strings.ToLower(strings.TrimSpace(cfg.Site.DefaultDeck))
 	switch defaultDeck {
-	case config.SiteDeckProjects, config.SiteDeckLinks, config.SiteDeckMedia:
+	case config.SiteDeckProjects, config.SiteDeckLinks, config.SiteDeckMedia, config.SiteDeckBlog:
 	default:
 		defaultDeck = config.SiteDeckProjects
 	}
@@ -52,7 +52,8 @@ func Build(in Input) (*SiteData, error) {
 	packages := buildPackages(in.Catalogue, hostLogos)
 	projects := buildProjects(in.Catalogue, now)
 	links := buildLinks(cfg, in.GitHub, in.Discord, in.Social, in.Podcast, in.Blog, now)
-	media := buildMedia(cfg, in.Podcast, in.Blog, in.YouTube, now)
+	media := buildMedia(cfg, in.Podcast, in.YouTube, now)
+	blog := buildBlog(cfg, in.Blog, now)
 
 	profile := buildProfile(cfg)
 	stats := buildStats(in.GitHub, in.Discord, len(projects), len(packages))
@@ -69,6 +70,7 @@ func Build(in Input) (*SiteData, error) {
 		Packages:     packages,
 		Links:        links,
 		Media:        media,
+		Blog:         blog,
 	}, nil
 }
 
@@ -754,10 +756,10 @@ func buildSponsorRefs(list []gh.Sponsor) []SponsorRef {
 
 func buildMedia(
 	cfg *config.Config,
-	podcastItems, blogItems, youtubeItems []rss.Item,
+	podcastItems, youtubeItems []rss.Item,
 	now time.Time,
 ) []MediaCard {
-	cards := make([]MediaCard, 0, len(podcastItems)+len(blogItems)+len(youtubeItems))
+	cards := make([]MediaCard, 0, len(podcastItems)+len(youtubeItems))
 
 	if pod := cfg.Feeds.Podcast; pod != nil && pod.Enabled {
 		subLinks := buildSubscribeLinks(pod.Links)
@@ -792,34 +794,6 @@ func buildMedia(
 		}
 	}
 
-	if blog := cfg.Feeds.Blog; blog != nil && blog.Enabled {
-		for i, item := range blogItems {
-			entry := toMediaEntry(item, now)
-			postBadge := entry.DateLabel
-			if entry.ReadTimeMinutes > 0 {
-				postBadge = fmt.Sprintf("%d min read", entry.ReadTimeMinutes)
-			}
-			cards = append(cards, MediaCard{
-				ID:              fmt.Sprintf("blog-post-%d", i+1),
-				Kind:            "post",
-				Category:        "Blog",
-				Title:           entry.Title,
-				Summary:         truncateExcerpt(entry.Summary, 360),
-				SpeechText:      cleanSpeechText(entry.Title, item.Summary),
-				URL:             fallbackURL(entry.URL, blog.SiteURL),
-				SiteURL:         blog.SiteURL,
-				Icon:            "blog",
-				IconSVG:         BrandIconSVG("blog"),
-				Accent:          "peach",
-				Badge:           postBadge,
-				ReadTimeMinutes: entry.ReadTimeMinutes,
-				PublishedAt:     entry.PublishedAt,
-				DateLabel:       entry.DateLabel,
-				Age:             entry.Age,
-			})
-		}
-	}
-
 	if yt := cfg.Feeds.YouTube; yt != nil && yt.Enabled {
 		for i, item := range youtubeItems {
 			entry := toMediaEntry(item, now)
@@ -842,6 +816,45 @@ func buildMedia(
 		}
 	}
 
+	return cards
+}
+
+func buildBlog(
+	cfg *config.Config,
+	blogItems []rss.Item,
+	now time.Time,
+) []MediaCard {
+	blog := cfg.Feeds.Blog
+	if blog == nil || !blog.Enabled || len(blogItems) == 0 {
+		return []MediaCard{}
+	}
+
+	cards := make([]MediaCard, 0, len(blogItems))
+	for i, item := range blogItems {
+		entry := toMediaEntry(item, now)
+		postBadge := entry.DateLabel
+		if entry.ReadTimeMinutes > 0 {
+			postBadge = fmt.Sprintf("%d min read", entry.ReadTimeMinutes)
+		}
+		cards = append(cards, MediaCard{
+			ID:              fmt.Sprintf("blog-post-%d", i+1),
+			Kind:            "post",
+			Category:        "Blog",
+			Title:           entry.Title,
+			Summary:         truncateExcerpt(entry.Summary, 360),
+			SpeechText:      cleanSpeechText(entry.Title, item.Summary),
+			URL:             fallbackURL(entry.URL, blog.SiteURL),
+			SiteURL:         blog.SiteURL,
+			Icon:            "blog",
+			IconSVG:         BrandIconSVG("blog"),
+			Accent:          "peach",
+			Badge:           postBadge,
+			ReadTimeMinutes: entry.ReadTimeMinutes,
+			PublishedAt:     entry.PublishedAt,
+			DateLabel:       entry.DateLabel,
+			Age:             entry.Age,
+		})
+	}
 	return cards
 }
 
