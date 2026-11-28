@@ -210,17 +210,26 @@ func (r *Renderer) baseDefs(extra string) string {
   </linearGradient>
   <linearGradient id="cat-glint" x1="0%%" y1="0%%" x2="100%%" y2="0%%">
     <stop offset="0%%" stop-color="%s" stop-opacity="0"/>
-    <stop offset="28%%" stop-color="%s" stop-opacity="0.88"/>
-    <stop offset="50%%" stop-color="#ffffff" stop-opacity="0.96"/>
-    <stop offset="72%%" stop-color="%s" stop-opacity="0.88"/>
+    <stop offset="18%%" stop-color="%s" stop-opacity="0.15"/>
+    <stop offset="38%%" stop-color="%s" stop-opacity="0.72"/>
+    <stop offset="50%%" stop-color="#ffffff" stop-opacity="0.92"/>
+    <stop offset="62%%" stop-color="%s" stop-opacity="0.72"/>
+    <stop offset="82%%" stop-color="%s" stop-opacity="0.15"/>
     <stop offset="100%%" stop-color="%s" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="glint-edge-fade" x1="0%%" y1="0%%" x2="100%%" y2="0%%">
+    <stop offset="0%%" stop-color="black"/>
+    <stop offset="6%%" stop-color="white"/>
+    <stop offset="94%%" stop-color="white"/>
+    <stop offset="100%%" stop-color="black"/>
   </linearGradient>%s
 </defs>`,
 		escapeXML(p.Base), escapeXML(p.Mantle),
 		escapeXML(p.AccentPrimary), escapeXML(p.AccentSecondary), escapeXML(p.AccentTertiary),
 		escapeXML(p.AccentPink), escapeXML(p.AccentPrimary), escapeXML(p.AccentSecondary), escapeXML(p.AccentTertiary), escapeXML(p.AccentGreen),
 		escapeXML(p.AccentPrimary), sheenAccent, sheenPeak, escapeXML(p.AccentPrimary), sheenAccent,
-		escapeXML(p.AccentPrimary), escapeXML(p.AccentPrimary), escapeXML(p.AccentTertiary), escapeXML(p.AccentTertiary),
+		escapeXML(p.AccentPrimary), escapeXML(p.AccentPrimary), escapeXML(p.AccentPrimary),
+		escapeXML(p.AccentTertiary), escapeXML(p.AccentTertiary), escapeXML(p.AccentTertiary),
 		extra,
 	)
 }

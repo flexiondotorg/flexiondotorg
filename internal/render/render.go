@@ -81,13 +81,14 @@ type PackageHostView struct {
 // FeedView groups a configured RSS or Atom feed with its fetched entries and
 // optional navigation pill links.
 type FeedView struct {
-	Enabled  bool
-	Title    string
-	URL      string
-	SiteURL  string
-	CoverURL string
-	Items    []rss.Item
-	Links    []NavPillView
+	Enabled   bool
+	Title     string
+	URL       string
+	SiteURL   string
+	CoverURL  string
+	CoverBase string
+	Items     []rss.Item
+	Links     []NavPillView
 }
 
 // TwitchView pairs Twitch live or offline status with its rendered SVG tile filenames.
@@ -180,11 +181,12 @@ func Template(tmplText string, data RenderData) ([]byte, error) {
 		"humanize": func(t time.Time) string {
 			return HumanizeTime(t, now)
 		},
-		"pictureTag": PictureTag,
-		"formatInt":  FormatInt,
-		"join":       strings.Join,
-		"upper":      strings.ToUpper,
-		"lower":      strings.ToLower,
+		"pictureTag":        PictureTag,
+		"pictureTagAligned": PictureTagAligned,
+		"formatInt":         FormatInt,
+		"join":              strings.Join,
+		"upper":             strings.ToUpper,
+		"lower":             strings.ToLower,
 	}
 
 	tmpl, err := template.New("vitrine").Funcs(funcs).Parse(tmplText)
@@ -205,6 +207,12 @@ func Template(tmplText string, data RenderData) ([]byte, error) {
 // <baseName>-dark.svg for dark colour schemes and <baseName>-light.svg for
 // light colour schemes. The width attribute is omitted when width <= 0.
 func PictureTag(baseURL, baseName, alt string, width int) string {
+	return PictureTagAligned(baseURL, baseName, alt, "", width, 0)
+}
+
+// PictureTagAligned renders a GitHub-compatible <picture> element with
+// optional align, width, and height attributes on its <img> fallback.
+func PictureTagAligned(baseURL, baseName, alt, align string, width, height int) string {
 	base := strings.TrimSuffix(strings.TrimSpace(baseName), ".svg")
 	if base == "" {
 		return ""
@@ -215,13 +223,22 @@ func PictureTag(baseURL, baseName, alt string, width int) string {
 	var b strings.Builder
 	b.WriteString(`<picture><source media="(prefers-color-scheme: dark)" srcset="`)
 	b.WriteString(html.EscapeString(darkSrc))
-	b.WriteString(`"><img src="`)
+	b.WriteString(`"><img`)
+	if trimmedAlign := strings.TrimSpace(align); trimmedAlign != "" {
+		b.WriteString(` align="`)
+		b.WriteString(html.EscapeString(trimmedAlign))
+		b.WriteByte('"')
+	}
+	b.WriteString(` src="`)
 	b.WriteString(html.EscapeString(lightSrc))
 	b.WriteString(`" alt="`)
 	b.WriteString(html.EscapeString(alt))
 	b.WriteByte('"')
 	if width > 0 {
 		fmt.Fprintf(&b, ` width="%d"`, width)
+	}
+	if height > 0 {
+		fmt.Fprintf(&b, ` height="%d"`, height)
 	}
 	b.WriteString(`></picture>`)
 	return b.String()

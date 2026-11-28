@@ -92,6 +92,9 @@ func (r *Renderer) RenderHero(data HeroData) ([]byte, error) {
   <clipPath id="hero-top-glint-clip">
     <rect x="14" y="0" width="812" height="3.5"/>
   </clipPath>
+  <mask id="hero-glint-mask" maskUnits="userSpaceOnUse" x="14" y="0" width="812" height="4">
+    <rect x="14" y="0" width="812" height="4" fill="url(#glint-edge-fade)"/>
+  </mask>
   <linearGradient id="aurora-wave-1" x1="0%%" y1="0%%" x2="100%%" y2="0%%">
     <stop offset="0%%" stop-color="%s"/>
     <stop offset="100%%" stop-color="%s"/>
@@ -168,7 +171,7 @@ func (r *Renderer) RenderHero(data HeroData) ([]byte, error) {
 %s
 <style>
   @keyframes vitrine-hero-glint {
-    0%% { transform: translateX(-180px); opacity: 0; }
+    0%% { transform: translateX(-190px); opacity: 0; }
     10%% { opacity: 1; }
     65%% { transform: translateX(860px); opacity: 1; }
     75%%, 100%% { transform: translateX(860px); opacity: 0; }
@@ -233,7 +236,7 @@ func (r *Renderer) RenderHero(data HeroData) ([]byte, error) {
 <rect x="1" y="1" width="838" height="208" rx="14" fill="url(#card-bg)" stroke="url(#cat-accent)" stroke-width="1.5"/>
 
 <!-- Animated top-edge light glint -->
-<g clip-path="url(#hero-top-glint-clip)">
+<g clip-path="url(#hero-top-glint-clip)" mask="url(#hero-glint-mask)">
   <rect x="0" y="0.25" width="170" height="2.5" rx="1.25" fill="url(#cat-glint)" class="vitrine-hero-glint"/>
 </g>
 

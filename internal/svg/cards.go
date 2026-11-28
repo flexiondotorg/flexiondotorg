@@ -69,6 +69,9 @@ func (r *Renderer) RenderProjectCard(data ProjectCardData) ([]byte, error) {
   <clipPath id="card-clip">
     <rect x="1" y="0.5" width="406" height="180" rx="12"/>
   </clipPath>
+  <mask id="card-glint-mask" maskUnits="userSpaceOnUse" x="10" y="0" width="388" height="4">
+    <rect x="10" y="0" width="388" height="4" fill="url(#glint-edge-fade)"/>
+  </mask>
   <linearGradient id="card-top-accent" x1="0%%" y1="0%%" x2="100%%" y2="0%%">
     <stop offset="0%%" stop-color="%s" stop-opacity="0"/>
     <stop offset="10%%" stop-color="%s" stop-opacity="1"/>
@@ -98,8 +101,8 @@ func (r *Renderer) RenderProjectCard(data ProjectCardData) ([]byte, error) {
   @keyframes vitrine-card-glint {
     0%% { transform: translateX(-140px); opacity: 0; }
     10%% { opacity: 1; }
-    55%% { transform: translateX(430px); opacity: 1; }
-    66%%, 100%% { transform: translateX(430px); opacity: 0; }
+    55%% { transform: translateX(428px); opacity: 1; }
+    66%%, 100%% { transform: translateX(428px); opacity: 0; }
   }
   .vitrine-fresh-ring {
     transform-box: fill-box;
@@ -124,7 +127,7 @@ func (r *Renderer) RenderProjectCard(data ProjectCardData) ([]byte, error) {
 <path d="M 1 13 A 12 12 0 0 1 13 1 L 395 1 A 12 12 0 0 1 407 13" fill="none" stroke="url(#card-top-accent)" stroke-width="1" style="fill:none"/>
 
 <!-- Staggered top-edge glint -->
-<g clip-path="url(#card-clip)">
+<g clip-path="url(#card-clip)" mask="url(#card-glint-mask)">
   <rect x="0" y="0.5" width="120" height="1.5" rx="0.75" fill="url(#cat-glint)" class="vitrine-card-glint"/>
 </g>
 
@@ -234,6 +237,9 @@ func (r *Renderer) RenderPackageHost(data PackageHostData) ([]byte, error) {
   <clipPath id="host-clip">
     <rect x="1" y="0.5" width="196" height="76" rx="10"/>
   </clipPath>
+  <mask id="host-glint-mask" maskUnits="userSpaceOnUse" x="8" y="0" width="182" height="4">
+    <rect x="8" y="0" width="182" height="4" fill="url(#glint-edge-fade)"/>
+  </mask>
   <linearGradient id="host-top-accent" x1="0%%" y1="0%%" x2="100%%" y2="0%%">
     <stop offset="0%%" stop-color="%s" stop-opacity="0"/>
     <stop offset="10%%" stop-color="%s" stop-opacity="1"/>
@@ -252,10 +258,10 @@ func (r *Renderer) RenderPackageHost(data PackageHostData) ([]byte, error) {
 %s
 <style>
   @keyframes vitrine-host-glint {
-    0%% { transform: translateX(-90px); opacity: 0; }
+    0%% { transform: translateX(-96px); opacity: 0; }
     10%% { opacity: 1; }
-    55%% { transform: translateX(220px); opacity: 1; }
-    66%%, 100%% { transform: translateX(220px); opacity: 0; }
+    55%% { transform: translateX(218px); opacity: 1; }
+    66%%, 100%% { transform: translateX(218px); opacity: 0; }
   }
   .vitrine-host-glint {
     animation: vitrine-host-glint 6.5s ease-in-out %ss infinite;
@@ -270,7 +276,7 @@ func (r *Renderer) RenderPackageHost(data PackageHostData) ([]byte, error) {
 <path d="M 1 11 A 10 10 0 0 1 11 1 L 187 1 A 10 10 0 0 1 197 11" fill="none" stroke="url(#host-top-accent)" stroke-width="1" style="fill:none"/>
 
 <!-- Staggered top-edge glint -->
-<g clip-path="url(#host-clip)">
+<g clip-path="url(#host-clip)" mask="url(#host-glint-mask)">
   <rect x="0" y="0.5" width="76" height="1.5" rx="0.75" fill="url(#cat-glint)" class="vitrine-host-glint"/>
 </g>
 
@@ -296,6 +302,47 @@ func (r *Renderer) RenderPackageHost(data PackageHostData) ([]byte, error) {
 		fontMono, escapeXML(p.Muted), escapeXML(host),
 		badgeW, escapeXML(p.Surface0),
 		formatFloat(badgeCenterX), fontMono, escapeXML(p.AccentPrimary), escapeXML(badgeText),
+	)
+
+	return []byte(out), nil
+}
+
+// RenderPodcastLogo renders a 160x160 Catppuccin rounded podcast logo tile
+// wrapping a base64 image data URI inside a rounded clipPath with a neutral
+// 1.5px Surface1 outer border.
+func (r *Renderer) RenderPodcastLogo(logoDataURI string) ([]byte, error) {
+	p := r.palette
+	imgTag, err := RenderDataURIImage(logoDataURI, 1.75, 1.75, 156.5)
+	if err != nil {
+		return nil, err
+	}
+
+	extraDefs := `
+  <clipPath id="podcast-logo-clip">
+    <rect x="1.75" y="1.75" width="156.5" height="156.5" rx="11.25"/>
+  </clipPath>`
+
+	out := fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160" role="img" aria-label="Linux Matters Podcast">
+%s
+<style>
+  %s
+</style>
+
+<!-- Card background behind clipped podcast artwork -->
+<rect x="1" y="1" width="158" height="158" rx="12" fill="url(#card-bg)"/>
+
+<!-- Rounded clipped podcast cover artwork -->
+<g clip-path="url(#podcast-logo-clip)">
+  %s
+</g>
+
+<!-- Single 1.5px neutral Surface1 outer border -->
+<rect x="1" y="1" width="158" height="158" rx="12" fill="none" stroke="%s" stroke-width="1.5"/>
+</svg>`,
+		r.baseDefs(extraDefs),
+		reducedMotionCSS,
+		imgTag,
+		escapeXML(p.Surface1),
 	)
 
 	return []byte(out), nil

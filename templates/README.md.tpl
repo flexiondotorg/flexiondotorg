@@ -52,7 +52,10 @@
 <p align="center">
   {{pictureTag .AssetBaseURL (index .SectionBases "podcast") "Podcast" 840}}
 </p>
-{{- if .Podcast.CoverURL}}
+{{- if .Podcast.CoverBase}}
+
+<a href="{{.Podcast.SiteURL}}">{{pictureTagAligned .AssetBaseURL .Podcast.CoverBase .Podcast.Title "right" 160 160}}</a>
+{{- else if .Podcast.CoverURL}}
 
 <a href="{{.Podcast.SiteURL}}"><img align="right" src="{{.Podcast.CoverURL}}" alt="{{.Podcast.Title}}" width="160" height="160"></a>
 {{- end}}

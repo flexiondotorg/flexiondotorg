@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"flag"
 	"fmt"
@@ -160,7 +161,7 @@ func run(ctx context.Context, args []string, deps runtimeDeps) error {
 	}
 
 	logProgress("generating SVG tiles...")
-	if err := generateSVGs(renderers, opts.assetsDir, cfg, catalogue, discordStatus, twitchStatus, opts.previewHTML != "", &data); err != nil {
+	if err := generateSVGs(renderers, opts.configPath, opts.assetsDir, cfg, catalogue, discordStatus, twitchStatus, opts.previewHTML != "", &data); err != nil {
 		return err
 	}
 
@@ -482,6 +483,7 @@ func writeDualSVG(
 
 func generateSVGs(
 	sr svgRenderers,
+	configPath string,
 	assetsDir string,
 	cfg *config.Config,
 	cat *haberdasher.Catalogue,
@@ -518,6 +520,9 @@ func generateSVGs(
 		return err
 	}
 	if err := renderFeedLinkPills(sr, cfg.Feeds, writeAsset, data); err != nil {
+		return err
+	}
+	if err := renderPodcastLogo(sr, configPath, writeAsset, data); err != nil {
 		return err
 	}
 	if err := renderDiscordBanner(sr, cfg.Discord, discordStatus, writeAsset, data); err != nil {
@@ -578,6 +583,67 @@ func renderFeedLinkPills(
 		sec.view.Links = pills
 	}
 	return nil
+}
+
+func renderPodcastLogo(
+	sr svgRenderers,
+	configPath string,
+	writeAsset func(string, []byte) error,
+	data *render.RenderData,
+) error {
+	if data.Podcast == nil || !data.Podcast.Enabled {
+		return nil
+	}
+	logoDataURI, err := readPodcastLogoDataURI(configPath)
+	if err != nil {
+		return err
+	}
+	if logoDataURI == "" {
+		return nil
+	}
+	if _, _, err := writeDualSVG(sr, writeAsset, "podcast-logo", func(r *svg.Renderer) ([]byte, error) {
+		return r.RenderPodcastLogo(logoDataURI)
+	}); err != nil {
+		return err
+	}
+	data.Podcast.CoverBase = "podcast-logo"
+	return nil
+}
+
+func readPodcastLogoDataURI(configPath string) (string, error) {
+	const relPath = ".github/linuxmatters.png"
+	dirs := make([]string, 0, 2)
+	if trimmed := strings.TrimSpace(configPath); trimmed != "" {
+		if dir := filepath.Dir(filepath.Clean(trimmed)); dir != "" {
+			dirs = append(dirs, dir)
+		}
+	}
+	if len(dirs) == 0 || dirs[0] != "." {
+		dirs = append(dirs, ".")
+	}
+	for _, dir := range dirs {
+		root, err := os.OpenRoot(dir)
+		if err != nil {
+			continue
+		}
+		raw, readErr := root.ReadFile(relPath)
+		_ = root.Close()
+		if readErr != nil {
+			if errors.Is(readErr, os.ErrNotExist) {
+				continue
+			}
+			return "", fmt.Errorf("read podcast logo %q: %w", relPath, readErr)
+		}
+		if len(raw) == 0 {
+			return "", nil
+		}
+		mimeType := http.DetectContentType(raw)
+		if !strings.HasPrefix(mimeType, "image/") {
+			mimeType = "image/png"
+		}
+		return "data:" + mimeType + ";base64," + base64.StdEncoding.EncodeToString(raw), nil
+	}
+	return "", nil
 }
 
 func renderPillLinks(
@@ -913,21 +979,6 @@ func renderSponsorsBanner(
 		return nil
 	}
 
-	var active []string
-	var past []string
-	if profile != nil {
-		for _, s := range profile.Sponsors {
-			if login := strings.TrimSpace(s.Login); login != "" {
-				active = append(active, login)
-			}
-		}
-		for _, s := range profile.PastSponsors {
-			if login := strings.TrimSpace(s.Login); login != "" {
-				past = append(past, login)
-			}
-		}
-	}
-
 	sponsorsURL := strings.TrimSpace(cfg.SponsorsURL)
 	if sponsorsURL == "" {
 		if username == "" && profile != nil {
@@ -941,10 +992,7 @@ func renderSponsorsBanner(
 	}
 
 	lightFile, darkFile, err := writeDualSVG(sr, writeAsset, "sponsors", func(r *svg.Renderer) ([]byte, error) {
-		return r.RenderSponsorsBanner(svg.SponsorsData{
-			Active: active,
-			Past:   past,
-		})
+		return r.RenderSponsorsBanner(svg.SponsorsData{})
 	})
 	if err != nil {
 		return err

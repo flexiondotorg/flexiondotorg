@@ -206,6 +206,13 @@ output:
 	if err := os.WriteFile(cfgPath, []byte(cfgYAML), 0o600); err != nil {
 		t.Fatalf("write config: %v", err)
 	}
+	if err := os.MkdirAll(filepath.Join(dir, ".github"), 0o750); err != nil {
+		t.Fatalf("mkdir .github: %v", err)
+	}
+	pngFixture := append([]byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'}, []byte("podcast-logo")...)
+	if err := os.WriteFile(filepath.Join(dir, ".github", "linuxmatters.png"), pngFixture, 0o600); err != nil {
+		t.Fatalf("write podcast logo fixture: %v", err)
+	}
 
 	tmplPath := filepath.Join("..", "..", "templates", "README.md.tpl")
 	outPath := filepath.Join(dir, "README.md")
@@ -266,6 +273,7 @@ output:
 		`./assets/stats-dark.svg`,
 		`<a href="https://github.com/sponsors/exampleuser"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/sponsors-dark.svg"><img src="./assets/sponsors-light.svg" alt="Sponsor on GitHub" width="840"></picture></a>`,
 		`./assets/section-podcast-dark.svg`,
+		`<a href="https://linuxmatters.sh"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/podcast-logo-dark.svg"><img align="right" src="./assets/podcast-logo-light.svg" alt="Linux Matters Podcast" width="160" height="160"></picture></a>`,
 		`<br clear="right" />`,
 		`<a href="https://geo.itunes.apple.com/podcast/feed/id1682797246"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/podcast-apple-podcasts-dark.svg"><img src="./assets/podcast-apple-podcasts-light.svg" alt="Apple Podcasts"></picture></a>`,
 		`<a href="https://open.spotify.com/show/388W00MbvHGI69accqEHQK"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/podcast-spotify-dark.svg"><img src="./assets/podcast-spotify-light.svg" alt="Spotify"></picture></a>`,
@@ -336,6 +344,7 @@ output:
 		"stats-light.svg", "stats-dark.svg",
 		"sponsors-light.svg", "sponsors-dark.svg",
 		"section-podcast-light.svg", "section-podcast-dark.svg",
+		"podcast-logo-light.svg", "podcast-logo-dark.svg",
 		"podcast-apple-podcasts-light.svg", "podcast-apple-podcasts-dark.svg",
 		"podcast-spotify-light.svg", "podcast-spotify-dark.svg",
 		"podcast-youtube-light.svg", "podcast-youtube-dark.svg",
@@ -387,18 +396,34 @@ output:
 	if err != nil {
 		t.Fatalf("read sponsors-dark.svg: %v", err)
 	}
-	for _, want := range []string{"#1e1e2e", `stroke="#45475a" stroke-width="1.5"`, "alice, bob", "Sponsor on GitHub"} {
+	for _, want := range []string{"#1e1e2e", `width="840" height="108"`, `stroke="#45475a" stroke-width="1.5"`, "Enjoy my work?", "Sponsor on GitHub"} {
 		if !strings.Contains(string(sponsorsDarkSVG), want) {
 			t.Errorf("sponsors-dark.svg missing %q", want)
 		}
+	}
+	if strings.Contains(string(sponsorsDarkSVG), "alice") || strings.Contains(string(sponsorsDarkSVG), "Past sponsors") {
+		t.Errorf("sponsors-dark.svg must not render sponsor handle lists")
 	}
 	sponsorsLightSVG, err := os.ReadFile(filepath.Join(assetsDir, "sponsors-light.svg"))
 	if err != nil {
 		t.Fatalf("read sponsors-light.svg: %v", err)
 	}
-	for _, want := range []string{"#eff1f5", `stroke="#bcc0cc" stroke-width="1.5"`, "alice, bob", "Sponsor on GitHub"} {
+	for _, want := range []string{"#eff1f5", `width="840" height="108"`, `stroke="#bcc0cc" stroke-width="1.5"`, "Enjoy my work?", "Sponsor on GitHub"} {
 		if !strings.Contains(string(sponsorsLightSVG), want) {
 			t.Errorf("sponsors-light.svg missing %q", want)
+		}
+	}
+	if strings.Contains(string(sponsorsLightSVG), "alice") || strings.Contains(string(sponsorsLightSVG), "Past sponsors") {
+		t.Errorf("sponsors-light.svg must not render sponsor handle lists")
+	}
+
+	podcastLogoDarkSVG, err := os.ReadFile(filepath.Join(assetsDir, "podcast-logo-dark.svg"))
+	if err != nil {
+		t.Fatalf("read podcast-logo-dark.svg: %v", err)
+	}
+	for _, want := range []string{`width="160" height="160"`, `stroke="#45475a" stroke-width="1.5"`, "data:image/png;base64,"} {
+		if !strings.Contains(string(podcastLogoDarkSVG), want) {
+			t.Errorf("podcast-logo-dark.svg missing %q", want)
 		}
 	}
 

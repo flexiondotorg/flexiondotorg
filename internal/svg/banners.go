@@ -1,8 +1,11 @@
 package svg
 
 import (
+	"cmp"
 	"fmt"
 	"math"
+	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -25,10 +28,149 @@ func statAccentColor(label string, idx int, p Palette) string {
 	return cycle[idx%len(cycle)]
 }
 
+const (
+	statsCycleSeconds   = 60.0
+	statsOdoLineHeight  = 30.0
+	statsOdoBaseY       = 54.0
+	statsOdoSteps       = 10
+	statsResetStartPct  = "95.33" // 57.2s / 60s
+	statsResetFinishPct = "98.67" // 59.2s / 60s
+)
+
+type statOdometerCol struct {
+	index     int
+	label     string
+	value     string
+	steps     []string
+	numVal    int
+	isNumeric bool
+	dotColor  string
+	finishSec float64
+}
+
+type statSparkleSpec struct {
+	offXFrac float64
+	offY     float64
+	dx       float64
+	dy       float64
+	outerR   float64
+	innerR   float64
+}
+
+var statSparkleSpecs = [6]statSparkleSpec{
+	{offXFrac: -0.82, offY: -13, dx: -9, dy: -7, outerR: 3.6, innerR: 1.15},
+	{offXFrac: 0.82, offY: -12, dx: 9, dy: -7, outerR: 3.4, innerR: 1.10},
+	{offXFrac: -1.02, offY: 1, dx: -11, dy: -1, outerR: 2.8, innerR: 0.90},
+	{offXFrac: 1.02, offY: 2, dx: 11, dy: 1, outerR: 3.0, innerR: 0.95},
+	{offXFrac: -0.70, offY: 13, dx: -8, dy: 6, outerR: 2.6, innerR: 0.85},
+	{offXFrac: 0.76, offY: 12, dx: 8, dy: 6, outerR: 3.1, innerR: 1.00},
+}
+
+func buildOdometerSteps(formatted string) ([]string, int, bool) {
+	raw := strings.ReplaceAll(strings.TrimSpace(formatted), ",", "")
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 0 {
+		return []string{formatted}, 0, false
+	}
+	if n == 0 {
+		return []string{formatted}, 0, true
+	}
+	if n < statsOdoSteps {
+		steps := make([]string, n+1)
+		for k := range n {
+			steps[k] = FormatNumber(k)
+		}
+		steps[n] = formatted
+		return steps, n, true
+	}
+
+	steps := make([]string, statsOdoSteps+1)
+	steps[0] = "0"
+	for k := 1; k < statsOdoSteps; k++ {
+		v := int(math.Round(float64(n) * float64(k) / float64(statsOdoSteps)))
+		steps[k] = FormatNumber(v)
+	}
+	steps[statsOdoSteps] = formatted
+	return steps, n, true
+}
+
+func assignOdometerFinishTimes(cols []statOdometerCol) {
+	n := len(cols)
+	if n == 0 {
+		return
+	}
+	if n == 1 {
+		cols[0].finishSec = 1.6
+		return
+	}
+
+	order := make([]int, n)
+	for i := range n {
+		order[i] = i
+	}
+	slices.SortFunc(order, func(a, b int) int {
+		if c := cmp.Compare(cols[a].numVal, cols[b].numVal); c != 0 {
+			return c
+		}
+		return cmp.Compare(cols[a].index, cols[b].index)
+	})
+
+	defaultFive := [5]float64{1.4, 1.8, 2.2, 2.5, 2.8}
+	for rank, colIdx := range order {
+		if n == len(defaultFive) {
+			cols[colIdx].finishSec = defaultFive[rank]
+			continue
+		}
+		cols[colIdx].finishSec = 1.4 + (1.4*float64(rank))/float64(n-1)
+	}
+}
+
+func renderStatSparkleKeyframes() string {
+	var b strings.Builder
+	for i, sp := range statSparkleSpecs {
+		fmt.Fprintf(&b, `
+  @keyframes vitrine-sparkle-%d {
+    0%% { transform: translate(0px, 0px) scale(0.2) rotate(0deg); opacity: 0; }
+    0.24%% { transform: translate(%spx, %spx) scale(1.15) rotate(25deg); opacity: 1; }
+    0.75%% { transform: translate(%spx, %spx) scale(0.9) rotate(55deg); opacity: 0.78; }
+    1.33%% { transform: translate(%spx, %spx) scale(0.35) rotate(80deg); opacity: 0; }
+    1.34%%, 100%% { transform: translate(0px, 0px) scale(0.2) rotate(0deg); opacity: 0; }
+  }
+  .vitrine-sparkle-%d {
+    animation: vitrine-sparkle-%d 60s ease-out infinite;
+  }`,
+			i,
+			formatFloat(sp.dx*0.55), formatFloat(sp.dy*0.55),
+			formatFloat(sp.dx*0.90), formatFloat(sp.dy*0.90),
+			formatFloat(sp.dx), formatFloat(sp.dy),
+			i, i,
+		)
+	}
+	return b.String()
+}
+
+func renderStatColumnSparkles(cx, slotW float64, col statOdometerCol) string {
+	halfW := math.Min(slotW/2.0-16.0, math.Max(22.0, float64(utf8.RuneCountInString(col.value))*6.4+8.0))
+	delay := formatFloat(col.finishSec)
+	var b strings.Builder
+	for k, sp := range statSparkleSpecs {
+		sx := cx + sp.offXFrac*halfW
+		sy := 46.0 + sp.offY
+		star := cornerStarPath(0, 0, sp.outerR, sp.innerR)
+		fmt.Fprintf(
+			&b,
+			`  <g transform="translate(%s,%s)"><path d="%s" fill="%s" class="vitrine-stat-sparkle vitrine-sparkle-%d" style="animation-delay:%ss"/></g>`+"\n",
+			formatFloat(sx), formatFloat(sy), star, escapeXML(col.dotColor), k, delay,
+		)
+	}
+	return b.String()
+}
+
 // RenderStatsStrip renders an 840x98 full-width Catppuccin 5-metric stats strip
-// with a single 1.5px Catppuccin gradient border, bright animated top-edge
-// light glint, subtle Surface1 column dividers, and staggered pulsing accent
-// dots.
+// with a single 1.5px Catppuccin gradient border, feathered top-edge light
+// glint, 60s pure-CSS odometer count-up loop with staggered arrival sparkles
+// and indicator dot flares, subtle Surface1 column dividers, and staggered
+// calm dot ripples.
 func (r *Renderer) RenderStatsStrip(data StatsData) ([]byte, error) {
 	p := r.palette
 	metrics := data.Metrics
@@ -48,25 +190,93 @@ func (r *Renderer) RenderStatsStrip(data StatsData) ([]byte, error) {
 	const totalWidth = 840.0
 	slotW := totalWidth / float64(len(metrics))
 
-	var cols strings.Builder
+	odoCols := make([]statOdometerCol, len(metrics))
 	for i, item := range metrics {
-		cx := slotW * (float64(i) + 0.5)
 		val := TruncateText(fallbackString(item.Value, "0"), 12)
 		lbl := strings.ToUpper(TruncateText(fallbackString(item.Label, "METRIC"), 18))
-		dotColor := statAccentColor(lbl, i, p)
-		dotDelay := float64(i) * 0.45
+		steps, numVal, isNum := buildOdometerSteps(val)
+		odoCols[i] = statOdometerCol{
+			index:     i,
+			label:     lbl,
+			value:     val,
+			steps:     steps,
+			numVal:    numVal,
+			isNumeric: isNum,
+			dotColor:  statAccentColor(lbl, i, p),
+		}
+	}
+	assignOdometerFinishTimes(odoCols)
 
-		fmt.Fprintf(&cols, `<g>
-  <circle cx="%s" cy="22" r="3.4" fill="%s" class="vitrine-stat-dot" style="animation-delay:%ss"/>
-  <text x="%s" y="54" text-anchor="middle" font-family="%s" font-size="23" font-weight="700" letter-spacing="-0.2" fill="%s">%s</text>
-  <text x="%s" y="76" text-anchor="middle" font-family="%s" font-size="10.5" font-weight="600" letter-spacing="1.4" fill="%s">%s</text>
-</g>`,
-			formatFloat(cx), escapeXML(dotColor), formatFloat(dotDelay),
-			formatFloat(cx), fontSans, escapeXML(p.Text), escapeXML(val),
-			formatFloat(cx), fontSans, escapeXML(p.Subtext), escapeXML(lbl),
+	var (
+		clipDefs strings.Builder
+		odoCSS   strings.Builder
+		cols     strings.Builder
+	)
+
+	for i, col := range odoCols {
+		cx := slotW * (float64(i) + 0.5)
+		dotDelay := float64(i) * 0.45
+		finishDelay := formatFloat(col.finishSec)
+
+		clipX := slotW*float64(i) + 6.0
+		clipW := slotW - 12.0
+		fmt.Fprintf(&clipDefs, `
+  <clipPath id="stats-odo-clip-%d">
+    <rect x="%s" y="31" width="%s" height="%s"/>
+  </clipPath>`,
+			i, formatFloat(clipX), formatFloat(clipW), formatFloat(statsOdoLineHeight),
 		)
 
-		if i < len(metrics)-1 {
+		lastIdx := len(col.steps) - 1
+		if lastIdx > 0 {
+			startY := formatFloat(float64(lastIdx) * statsOdoLineHeight)
+			finishPct := fmt.Sprintf("%.2f", (col.finishSec/statsCycleSeconds)*100.0)
+			fmt.Fprintf(&odoCSS, `
+  @keyframes vitrine-odo-%d {
+    0%% { transform: translateY(%spx); animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
+    %s%% { transform: translateY(0px); }
+    %s%% { transform: translateY(0px); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    %s%% { transform: translateY(%spx); }
+    100%% { transform: translateY(%spx); }
+  }
+  .vitrine-odo-%d {
+    animation: vitrine-odo-%d 60s linear infinite;
+  }`,
+				i, startY, finishPct, statsResetStartPct, statsResetFinishPct, startY, startY, i, i,
+			)
+		}
+
+		var stack strings.Builder
+		for k, stepVal := range col.steps {
+			stepY := statsOdoBaseY - float64(lastIdx-k)*statsOdoLineHeight
+			fmt.Fprintf(
+				&stack,
+				`      <text x="%s" y="%s" text-anchor="middle" font-family="%s" font-size="23" font-weight="700" letter-spacing="-0.2" fill="%s">%s</text>`+"\n",
+				formatFloat(cx), formatFloat(stepY), fontSans, escapeXML(p.Text), escapeXML(stepVal),
+			)
+		}
+
+		fmt.Fprintf(&cols, `<g>
+  <circle cx="%s" cy="22" r="3.4" fill="%s" class="vitrine-stat-dot-ring" style="animation-delay:%ss"/>
+  <circle cx="%s" cy="22" r="3.4" fill="%s" class="vitrine-stat-dot" style="animation-delay:%ss"/>
+  <circle cx="%s" cy="22" r="4.2" fill="#ffffff" class="vitrine-stat-dot-flash" style="animation-delay:%ss"/>
+  <g clip-path="url(#stats-odo-clip-%d)">
+    <g class="vitrine-odo-track vitrine-odo-%d">
+%s    </g>
+  </g>
+%s  <text x="%s" y="76" text-anchor="middle" font-family="%s" font-size="10.5" font-weight="600" letter-spacing="1.4" fill="%s">%s</text>
+</g>`,
+			formatFloat(cx), escapeXML(col.dotColor), finishDelay,
+			formatFloat(cx), escapeXML(col.dotColor), formatFloat(dotDelay),
+			formatFloat(cx), finishDelay,
+			i,
+			i,
+			stack.String(),
+			renderStatColumnSparkles(cx, slotW, col),
+			formatFloat(cx), fontSans, escapeXML(p.Subtext), escapeXML(col.label),
+		)
+
+		if i < len(odoCols)-1 {
 			divX := slotW * float64(i+1)
 			fmt.Fprintf(&cols, `<line x1="%s" y1="22" x2="%s" y2="76" stroke="%s" stroke-width="1"/>`,
 				formatFloat(divX), formatFloat(divX), escapeXML(p.Surface1),
@@ -77,13 +287,16 @@ func (r *Renderer) RenderStatsStrip(data StatsData) ([]byte, error) {
 	extraDefs := `
   <clipPath id="stats-top-clip">
     <rect x="12" y="0" width="816" height="3.5"/>
-  </clipPath>`
+  </clipPath>
+  <mask id="stats-glint-mask" maskUnits="userSpaceOnUse" x="12" y="0" width="816" height="4">
+    <rect x="12" y="0" width="816" height="4" fill="url(#glint-edge-fade)"/>
+  </mask>` + clipDefs.String()
 
 	out := fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" width="840" height="98" viewBox="0 0 840 98" role="img" aria-label="GitHub statistics">
 %s
 <style>
   @keyframes vitrine-stats-glint {
-    0%% { transform: translateX(-180px); opacity: 0; }
+    0%% { transform: translateX(-190px); opacity: 0; }
     12%% { opacity: 1; }
     68%% { transform: translateX(860px); opacity: 1; }
     80%%, 100%% { transform: translateX(860px); opacity: 0; }
@@ -92,6 +305,17 @@ func (r *Renderer) RenderStatsStrip(data StatsData) ([]byte, error) {
     0%%, 100%% { transform: scale(0.88); opacity: 0.55; }
     50%% { transform: scale(1.22); opacity: 1; }
   }
+  @keyframes vitrine-stat-dot-ring {
+    0%% { transform: scale(1); opacity: 0.92; }
+    0.45%% { transform: scale(2.35); opacity: 0.55; }
+    1.33%% { transform: scale(3.0); opacity: 0; }
+    1.34%%, 100%% { transform: scale(1); opacity: 0; }
+  }
+  @keyframes vitrine-stat-dot-flash {
+    0%% { transform: scale(0.8); opacity: 0.88; }
+    0.85%% { transform: scale(1.45); opacity: 0; }
+    0.86%%, 100%% { transform: scale(0.8); opacity: 0; }
+  }%s%s
   .vitrine-stats-glint {
     animation: vitrine-stats-glint 5s ease-in-out infinite;
   }
@@ -100,21 +324,43 @@ func (r *Renderer) RenderStatsStrip(data StatsData) ([]byte, error) {
     transform-origin: center;
     animation: vitrine-stat-pulse 3.6s ease-in-out infinite;
   }
-  %s
+  .vitrine-stat-dot-ring {
+    transform-box: fill-box;
+    transform-origin: center;
+    opacity: 0;
+    animation: vitrine-stat-dot-ring 60s ease-out infinite;
+  }
+  .vitrine-stat-dot-flash {
+    transform-box: fill-box;
+    transform-origin: center;
+    opacity: 0;
+    animation: vitrine-stat-dot-flash 60s ease-out infinite;
+  }
+  .vitrine-stat-sparkle {
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; }
+    .vitrine-odo-track { transform: translateY(0) !important; opacity: 1 !important; }
+    .vitrine-stat-sparkle,
+    .vitrine-stat-dot-ring,
+    .vitrine-stat-dot-flash { opacity: 0 !important; }
+  }
 </style>
 
 <!-- Single 1.5px Catppuccin gradient outer border -->
 <rect x="1" y="1" width="838" height="96" rx="12" fill="url(#card-bg)" stroke="url(#cat-accent)" stroke-width="1.5"/>
 
 <!-- Bright animated Catppuccin light glint along top edge -->
-<g clip-path="url(#stats-top-clip)">
+<g clip-path="url(#stats-top-clip)" mask="url(#stats-glint-mask)">
   <rect x="0" y="0.25" width="170" height="2.5" rx="1.25" fill="url(#cat-glint)" class="vitrine-stats-glint"/>
 </g>
 
 %s
 </svg>`,
 		r.baseDefs(extraDefs),
-		reducedMotionCSS,
+		odoCSS.String(),
+		renderStatSparkleKeyframes(),
 		cols.String(),
 	)
 
@@ -342,9 +588,7 @@ func (r *Renderer) RenderSectionDivider(data SectionData) ([]byte, error) {
 
 const (
 	sponsorsBannerWidth  = 840
-	sponsorsMinHeight    = 108
-	sponsorsMaxActive    = 3
-	sponsorsMaxPast      = 4
+	sponsorsBannerHeight = 108
 	sponsorsHeartPathStr = "M0 -4.5 C-3.2 -9.5,-10.5 -8.5,-10.5 -2.2 C-10.5 3.4,-4.4 6.6,0 10 C4.4 6.6,10.5 3.4,10.5 -2.2 C10.5 -8.5,3.2 -9.5,0 -4.5 Z"
 )
 
@@ -388,117 +632,6 @@ var sponsorHearts = []sponsorHeartSpec{
 	{x: 816, band: 0, scale: 0.66, opacity: 0.68, colorIdx: 3, riseDur: 10.0, riseDelay: -7.5, swayRight: false, swayDur: 4.4, swayDelay: -2.9},
 }
 
-func cleanSponsorNames(names []string, addAt bool) []string {
-	out := make([]string, 0, len(names))
-	for _, raw := range names {
-		trimmed := strings.TrimSpace(raw)
-		trimmed = strings.TrimPrefix(trimmed, "@")
-		if trimmed == "" {
-			continue
-		}
-		if addAt {
-			out = append(out, "@"+trimmed)
-		} else {
-			out = append(out, trimmed)
-		}
-	}
-	return out
-}
-
-// wrapSponsorLines packs comma-separated sponsor handles across at most
-// maxLines lines without breaking individual handles. Line 0 reserves room for
-// prefix. When names exceed maxLines, the final line appends ", +N more" (or
-// "+N more") with the exact omitted count.
-func wrapSponsorLines(prefix string, names []string, maxChars, maxLines int) []string {
-	if len(names) == 0 || maxChars <= 0 || maxLines <= 0 {
-		return nil
-	}
-
-	prefixLen := utf8.RuneCountInString(prefix)
-	lines := make([]string, 0, maxLines)
-	idx := 0
-
-	for lineIdx := 0; lineIdx < maxLines && idx < len(names); lineIdx++ {
-		budget := maxChars
-		if lineIdx == 0 {
-			budget = max(20, maxChars-prefixLen)
-		}
-
-		if lineIdx == maxLines-1 {
-			lines = append(lines, packFinalSponsorLine(names[idx:], budget))
-			return lines
-		}
-
-		line, consumed := packSponsorLine(names[idx:], budget)
-		idx += consumed
-		if idx < len(names) {
-			line += ","
-		}
-		lines = append(lines, line)
-	}
-
-	return lines
-}
-
-func packSponsorLine(remaining []string, budget int) (string, int) {
-	if len(remaining) == 0 {
-		return "", 0
-	}
-
-	var b strings.Builder
-	curLen := 0
-	consumed := 0
-
-	for i, name := range remaining {
-		nameLen := utf8.RuneCountInString(name)
-		reserveComma := 0
-		if i < len(remaining)-1 {
-			reserveComma = 1
-		}
-
-		if consumed == 0 {
-			if nameLen+reserveComma <= budget {
-				b.WriteString(name)
-				curLen = nameLen
-			} else {
-				truncated := TruncateText(name, max(4, budget-reserveComma))
-				b.WriteString(truncated)
-				curLen = utf8.RuneCountInString(truncated)
-			}
-			consumed = 1
-			continue
-		}
-
-		if curLen+2+nameLen+reserveComma <= budget {
-			b.WriteString(", ")
-			b.WriteString(name)
-			curLen += 2 + nameLen
-			consumed++
-		} else {
-			break
-		}
-	}
-
-	return b.String(), consumed
-}
-
-func packFinalSponsorLine(remaining []string, budget int) string {
-	full := strings.Join(remaining, ", ")
-	if utf8.RuneCountInString(full) <= budget {
-		return full
-	}
-
-	for k := len(remaining) - 1; k >= 1; k-- {
-		suffix := fmt.Sprintf(", +%d more", len(remaining)-k)
-		candidate := strings.Join(remaining[:k], ", ") + suffix
-		if utf8.RuneCountInString(candidate) <= budget {
-			return candidate
-		}
-	}
-
-	return fmt.Sprintf("+%d more", len(remaining))
-}
-
 func renderSponsorHearts(p Palette, height int) string {
 	colors := [4]string{p.AccentPink, p.AccentRed, p.AccentPeach, p.AccentPrimary}
 	bandFrac := [3]float64{0.24, 0.52, 0.78}
@@ -531,80 +664,47 @@ func renderSponsorHearts(p Palette, height int) string {
 }
 
 type sponsorsLayout struct {
-	headline    string
-	subLines    []string
-	activeLines []string
-	pastLines   []string
-	height      int
-	offsetY     float64
-	subRelY     float64
-	activeRelY  float64
-	pastRelY    float64
-	pillX       int
-	pillW       int
+	headline string
+	subLines []string
+	height   int
+	offsetY  float64
+	subRelY  float64
+	pillX    int
+	pillW    int
 }
 
 func computeSponsorsLayout(data SponsorsData, cta string) sponsorsLayout {
-	active := cleanSponsorNames(data.Active, true)
-	past := cleanSponsorNames(data.Past, false)
-
-	headline := strings.TrimSpace(data.Headline)
-	subheadline := strings.TrimSpace(data.Subheadline)
-
-	if headline == "" {
-		if len(active) > 0 {
-			headline = "Thank you to my sponsors"
-		} else {
-			headline = "Enjoy my work?"
-		}
-	}
-	if subheadline == "" && len(active) == 0 {
-		subheadline = "Treat me to a coffee, help cover hosting, infrastructure, and signing costs."
-	}
-	headline = TruncateText(headline, 46)
+	headline := TruncateText(fallbackString(data.Headline, "Enjoy my work?"), 46)
+	subheadline := fallbackString(
+		data.Subheadline,
+		"Treat me to a coffee, help cover hosting, infrastructure, and signing costs.",
+	)
 
 	pillW := max(172, min(226, int(math.Round(float64(utf8.RuneCountInString(cta))*7.5+60))))
 	pillX := 816 - pillW
 
 	const textX = 34.0
 	availTextW := float64(pillX) - 26.0 - textX
-	sponsorLineChars := max(48, int(math.Floor(availTextW/7.4)))
 	subLineChars := max(44, int(math.Floor(availTextW/7.2)))
-
 	subLines := WrapText(subheadline, subLineChars, 2)
-	activeLines := wrapSponsorLines("Sponsored by ", active, sponsorLineChars, sponsorsMaxActive)
-	pastLines := wrapSponsorLines("Past sponsors: ", past, sponsorLineChars, sponsorsMaxPast)
 
 	curY := 18.0
-	var subRelY, activeRelY, pastRelY float64
+	var subRelY float64
 	if len(subLines) > 0 {
 		subRelY = curY + 18.0
 		curY += 6.0 + float64(len(subLines))*18.0 - 4.0
 	}
-	if len(activeLines) > 0 {
-		activeRelY = curY + 19.0
-		curY += 8.0 + float64(len(activeLines))*18.0 - 4.0
-	}
-	if len(pastLines) > 0 {
-		pastRelY = curY + 19.0
-		curY += 9.0 + float64(len(pastLines))*17.0 - 4.0
-	}
 
-	height := max(sponsorsMinHeight, int(math.Ceil(curY))+44)
-	offsetY := (float64(height) - curY) / 2.0
+	offsetY := (float64(sponsorsBannerHeight) - curY) / 2.0
 
 	return sponsorsLayout{
-		headline:    headline,
-		subLines:    subLines,
-		activeLines: activeLines,
-		pastLines:   pastLines,
-		height:      height,
-		offsetY:     offsetY,
-		subRelY:     subRelY,
-		activeRelY:  activeRelY,
-		pastRelY:    pastRelY,
-		pillX:       pillX,
-		pillW:       pillW,
+		headline: headline,
+		subLines: subLines,
+		height:   sponsorsBannerHeight,
+		offsetY:  offsetY,
+		subRelY:  subRelY,
+		pillX:    pillX,
+		pillW:    pillW,
 	}
 }
 
@@ -627,51 +727,13 @@ func renderSponsorsText(p Palette, lay sponsorsLayout) string {
 		)
 	}
 
-	activeLabelColor := p.AccentPink
-	if p.IsLight {
-		activeLabelColor = p.AccentRed
-	}
-	for i, line := range lay.activeLines {
-		y := lay.offsetY + lay.activeRelY + float64(i)*18.0
-		if i == 0 {
-			fmt.Fprintf(
-				&b,
-				`  <text x="%s" y="%s" font-family="%s" font-size="12" font-weight="600" fill="%s"><tspan fill="%s">Sponsored by </tspan>%s</text>`+"\n",
-				textX, formatFloat(y), fontSans, escapeXML(p.Text), escapeXML(activeLabelColor), escapeXML(line),
-			)
-		} else {
-			fmt.Fprintf(
-				&b,
-				`  <text x="%s" y="%s" font-family="%s" font-size="12" font-weight="600" fill="%s">%s</text>`+"\n",
-				textX, formatFloat(y), fontSans, escapeXML(p.Text), escapeXML(line),
-			)
-		}
-	}
-
-	for i, line := range lay.pastLines {
-		y := lay.offsetY + lay.pastRelY + float64(i)*17.0
-		if i == 0 {
-			fmt.Fprintf(
-				&b,
-				`  <text x="%s" y="%s" font-family="%s" font-size="11.5" fill="%s"><tspan font-weight="600" fill="%s">Past sponsors: </tspan>%s</text>`+"\n",
-				textX, formatFloat(y), fontSans, escapeXML(p.Subtext), escapeXML(p.Muted), escapeXML(line),
-			)
-		} else {
-			fmt.Fprintf(
-				&b,
-				`  <text x="%s" y="%s" font-family="%s" font-size="11.5" fill="%s">%s</text>`+"\n",
-				textX, formatFloat(y), fontSans, escapeXML(p.Subtext), escapeXML(line),
-			)
-		}
-	}
-
 	return b.String()
 }
 
-// RenderSponsorsBanner renders an 840px-wide dynamic-height Catppuccin GitHub
-// Sponsors banner with a neutral 1.5px Surface1 border, upward-drifting opaque
-// and translucent balloon hearts, wrapped active and past sponsor lists, and a
-// warm-bordered Sponsor on GitHub call-to-action pill with a pulsing heart icon.
+// RenderSponsorsBanner renders a fixed 840x108 Catppuccin GitHub Sponsors CTA
+// banner with a neutral 1.5px Surface1 border, upward-drifting multi-coloured
+// balloon hearts, and a translucent rose Sponsor on GitHub capsule pill backed
+// by an opaque card base and pulsing heart icon.
 func (r *Renderer) RenderSponsorsBanner(data SponsorsData) ([]byte, error) {
 	p := r.palette
 	cta := TruncateText(fallbackString(data.CTA, "Sponsor on GitHub"), 24)

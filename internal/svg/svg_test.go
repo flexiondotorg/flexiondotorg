@@ -280,6 +280,12 @@ func TestRenderAllTilesStrictCompliance(t *testing.T) {
 			t.Fatalf("%s RenderTwitchStatus(offline) error: %v", tc.name, err)
 		}
 		assertValidGitHubSVG(t, tc.name+"/twitch-offline", offTwitch)
+
+		podcastLogo, err := r.RenderPodcastLogo(pngDataURI)
+		if err != nil {
+			t.Fatalf("%s RenderPodcastLogo error: %v", tc.name, err)
+		}
+		assertValidGitHubSVG(t, tc.name+"/podcast-logo", podcastLogo)
 	}
 }
 
@@ -758,7 +764,22 @@ func TestRenderStatsStripFiveMetricsAndCompatibility(t *testing.T) {
 		"24,810", "18,420", "1,402", "684", "3,920",
 		"vitrine-stats-glint",
 		`fill="url(#cat-glint)"`,
+		`mask="url(#stats-glint-mask)"`,
+		`id="glint-edge-fade"`,
+		`translateX(-190px)`,
+		`translateX(860px)`,
 		"vitrine-stat-dot",
+		"vitrine-stat-dot-ring",
+		"vitrine-stat-dot-flash",
+		"vitrine-stat-sparkle",
+		"vitrine-odo-track",
+		"stats-odo-clip-0",
+		"stats-odo-clip-4",
+		"60s linear infinite",
+		"95.33%",
+		"98.67%",
+		".vitrine-odo-track { transform: translateY(0) !important; opacity: 1 !important; }",
+		".vitrine-stat-sparkle,",
 		fmt.Sprintf(`fill="%s"`, p.AccentYellow),
 		fmt.Sprintf(`fill="%s"`, p.AccentGreen),
 		fmt.Sprintf(`fill="%s"`, p.AccentPrimary),
@@ -768,6 +789,19 @@ func TestRenderStatsStripFiveMetricsAndCompatibility(t *testing.T) {
 		if !strings.Contains(s, want) {
 			t.Errorf("RenderStatsStrip(5) missing %q", want)
 		}
+	}
+	// Smallest metric (Issues=684, col 3) lands first at 1.4s (2.33%); largest (Stars=24,810, col 0) lands last at 2.8s (4.67%).
+	if !strings.Contains(s, "2.33% { transform: translateY(0px); }") {
+		t.Errorf("RenderStatsStrip(5) missing 1.4s (2.33%%) earliest finish keyframe")
+	}
+	if !strings.Contains(s, "4.67% { transform: translateY(0px); }") {
+		t.Errorf("RenderStatsStrip(5) missing 2.8s (4.67%%) latest finish keyframe")
+	}
+	if !strings.Contains(s, `vitrine-sparkle-0" style="animation-delay:1.40s"`) {
+		t.Errorf("RenderStatsStrip(5) missing 1.40s arrival sparkle delay for smallest metric")
+	}
+	if !strings.Contains(s, `vitrine-sparkle-0" style="animation-delay:2.80s"`) {
+		t.Errorf("RenderStatsStrip(5) missing 2.80s arrival sparkle delay for largest metric")
 	}
 	for _, divX := range []string{"168", "336", "504", "672"} {
 		wantLine := fmt.Sprintf(`x1="%s" y1="22" x2="%s" y2="76"`, divX, divX)
@@ -1131,29 +1165,25 @@ func TestRenderSponsorsBanner(t *testing.T) {
 	mocha := CatppuccinMochaPalette()
 	latte := CatppuccinLattePalette()
 
-	pastSeventeen := []string{
-		"fredre", "jmelahman", "da-moon", "mmartial", "castrojo", "roryrjb",
-		"sonwh98", "casmokey", "the-shank", "ipkpjersi", "AlbanDAVID", "Simmonz",
-		"CreeperLKF", "v-nils", "gthelding", "edgeform", "user8446",
-	}
-
-	t.Run("zero active and 17 past sponsors mocha and latte", func(t *testing.T) {
+	t.Run("fixed 840x108 CTA banner mocha and latte without sponsor lists", func(t *testing.T) {
 		t.Parallel()
 		for _, tc := range []struct {
-			name string
-			p    Palette
+			name     string
+			p        Palette
+			pillBase string
 		}{
-			{name: "mocha", p: mocha},
-			{name: "latte", p: latte},
+			{name: "mocha", p: mocha, pillBase: mocha.Surface0},
+			{name: "latte", p: latte, pillBase: latte.Base},
 		} {
 			r := NewRenderer(tc.p)
 			raw, err := r.RenderSponsorsBanner(SponsorsData{
-				Past: pastSeventeen,
+				Active: []string{"alice", "@bob"},
+				Past:   []string{"fredre", "jmelahman", "da-moon"},
 			})
 			if err != nil {
 				t.Fatalf("%s RenderSponsorsBanner error: %v", tc.name, err)
 			}
-			assertValidGitHubSVG(t, "sponsors-17-"+tc.name, raw)
+			assertValidGitHubSVG(t, "sponsors-"+tc.name, raw)
 			s := string(raw)
 
 			m := reRootDims.FindStringSubmatch(s)
@@ -1162,20 +1192,8 @@ func TestRenderSponsorsBanner(t *testing.T) {
 			}
 			w, _ := strconv.Atoi(m[1])
 			h, _ := strconv.Atoi(m[2])
-			if w != 840 {
-				t.Errorf("%s: width = %d, want 840", tc.name, w)
-			}
-			if h <= sponsorsMinHeight {
-				t.Errorf("%s: height = %d, want > %d for 17 wrapped past sponsors", tc.name, h, sponsorsMinHeight)
-			}
-
-			for _, login := range pastSeventeen {
-				if !strings.Contains(s, login) {
-					t.Errorf("%s: missing past sponsor %q in rendered SVG", tc.name, login)
-				}
-			}
-			if strings.Contains(s, "more</text>") || strings.Contains(s, "…") {
-				t.Errorf("%s: 17 past sponsors must not be truncated:\n%s", tc.name, s)
+			if w != sponsorsBannerWidth || h != sponsorsBannerHeight {
+				t.Errorf("%s: dimensions = %dx%d, want %dx%d", tc.name, w, h, sponsorsBannerWidth, sponsorsBannerHeight)
 			}
 
 			for _, want := range []string{
@@ -1192,8 +1210,10 @@ func TestRenderSponsorsBanner(t *testing.T) {
 				`vitrine-heart-sway-r`,
 				`vitrine-heart-beat`,
 				`animation-delay:-`,
+				`Enjoy my work?`,
+				`Treat me to a coffee, help cover hosting, infrastructure, and signing costs.`,
 				`Sponsor on GitHub`,
-				`Past sponsors: `,
+				fmt.Sprintf(`rx="19" fill="%s"`, tc.pillBase),
 				fmt.Sprintf(`fill="%s"`, tc.p.AccentPink),
 				fmt.Sprintf(`fill="%s"`, tc.p.AccentRed),
 				fmt.Sprintf(`fill="%s"`, tc.p.AccentPeach),
@@ -1204,105 +1224,97 @@ func TestRenderSponsorsBanner(t *testing.T) {
 				}
 			}
 
-			if strings.Contains(s, `stroke="url(#cat-accent)"`) {
-				t.Errorf("%s: RenderSponsorsBanner must use neutral Surface1 border, not url(#cat-accent)", tc.name)
+			for _, forbidden := range []string{
+				`stroke="url(#cat-accent)"`,
+				"Thank you to my sponsors",
+				"Sponsored by",
+				"Past sponsors:",
+				"alice",
+				"bob",
+				"fredre",
+				"jmelahman",
+				"da-moon",
+			} {
+				if strings.Contains(s, forbidden) {
+					t.Errorf("%s: RenderSponsorsBanner must not contain %q", tc.name, forbidden)
+				}
 			}
 		}
 	})
+}
 
-	t.Run("active and past sponsors", func(t *testing.T) {
-		t.Parallel()
-		r := NewRenderer(mocha)
-		raw, err := r.RenderSponsorsBanner(SponsorsData{
-			Active: []string{"alice", "@bob"},
-			Past:   []string{"@charlie", "dana"},
-		})
+func TestRenderPodcastLogoAndFeatheredGlimmers(t *testing.T) {
+	t.Parallel()
+
+	pngDataURI := "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+
+	for _, tc := range []struct {
+		name string
+		p    Palette
+	}{
+		{"mocha", CatppuccinMochaPalette()},
+		{"latte", CatppuccinLattePalette()},
+	} {
+		r := NewRenderer(tc.p)
+		logo, err := r.RenderPodcastLogo(pngDataURI)
 		if err != nil {
-			t.Fatalf("RenderSponsorsBanner(active+past) error: %v", err)
+			t.Fatalf("%s RenderPodcastLogo error: %v", tc.name, err)
 		}
-		assertValidGitHubSVG(t, "sponsors-active-past", raw)
-		s := string(raw)
+		assertValidGitHubSVG(t, "podcast-logo-"+tc.name, logo)
+		s := string(logo)
 		for _, want := range []string{
-			"Thank you to my sponsors",
-			"Sponsored by ",
-			"@alice, @bob",
-			"Past sponsors: ",
-			"charlie, dana",
-			"Sponsor on GitHub",
+			`width="160" height="160" viewBox="0 0 160 160"`,
+			`id="podcast-logo-clip"`,
+			`rx="12"`,
+			fmt.Sprintf(`fill="none" stroke="%s" stroke-width="1.5"`, tc.p.Surface1),
+			pngDataURI,
 		} {
 			if !strings.Contains(s, want) {
-				t.Errorf("active+past SVG missing %q:\n%s", want, s)
+				t.Errorf("%s RenderPodcastLogo missing %q", tc.name, want)
 			}
 		}
-		if strings.Contains(s, "@charlie") {
-			t.Errorf("past sponsors must not render with @ prefix")
-		}
-	})
 
-	t.Run("zero sponsors invitation state", func(t *testing.T) {
-		t.Parallel()
-		r := NewRenderer(latte)
-		raw, err := r.RenderSponsorsBanner(SponsorsData{})
-		if err != nil {
-			t.Fatalf("RenderSponsorsBanner(empty) error: %v", err)
-		}
-		assertValidGitHubSVG(t, "sponsors-empty", raw)
-		s := string(raw)
+		// Verify 7-stop cat-glint bell curve and feathered edge-fade mask across hero, card, and package host.
+		hero, _ := r.RenderHero(HeroData{Title: "WIMPY'S WORLD"})
+		card, _ := r.RenderProjectCard(ProjectCardData{Slug: "tailor", Name: "Tailor"})
+		host, _ := r.RenderPackageHost(PackageHostData{Name: "APT", Host: "apt.wimpys.world", PackageCount: 4})
 
-		m := reRootDims.FindStringSubmatch(s)
-		if len(m) != 3 {
-			t.Fatalf("missing root width/height")
+		for _, tile := range []struct {
+			label    string
+			body     string
+			maskAttr string
+			startX   string
+			endX     string
+		}{
+			{"hero", string(hero), `mask="url(#hero-glint-mask)"`, `translateX(-190px)`, `translateX(860px)`},
+			{"card", string(card), `mask="url(#card-glint-mask)"`, `translateX(-140px)`, `translateX(428px)`},
+			{"host", string(host), `mask="url(#host-glint-mask)"`, `translateX(-96px)`, `translateX(218px)`},
+		} {
+			for _, want := range []string{
+				`offset="18%"`,
+				`stop-opacity="0.15"`,
+				`offset="38%"`,
+				`stop-opacity="0.72"`,
+				`offset="50%" stop-color="#ffffff" stop-opacity="0.92"`,
+				`offset="62%"`,
+				`offset="82%"`,
+				`id="glint-edge-fade"`,
+				`offset="6%" stop-color="white"`,
+				`offset="94%" stop-color="white"`,
+				tile.maskAttr,
+				tile.startX,
+				tile.endX,
+			} {
+				if !strings.Contains(tile.body, want) {
+					t.Errorf("%s/%s missing feathered glimmer marker %q", tc.name, tile.label, want)
+				}
+			}
 		}
-		h, _ := strconv.Atoi(m[2])
-		if h != sponsorsMinHeight {
-			t.Errorf("empty sponsors height = %d, want minimum %d", h, sponsorsMinHeight)
-		}
-		if !strings.Contains(s, "Enjoy my work?") || !strings.Contains(s, "Sponsor on GitHub") {
-			t.Errorf("empty sponsors SVG missing invitation copy or CTA:\n%s", s)
-		}
-		if !strings.Contains(s, "Treat me to a coffee, help cover hosting, infrastructure, and signing costs.") {
-			t.Errorf("empty sponsors SVG missing updated subtitle copy:\n%s", s)
-		}
-		if strings.Contains(s, "Past sponsors:") || strings.Contains(s, "Sponsored by ") {
-			t.Errorf("empty sponsors SVG must omit sponsor list prefixes")
-		}
-	})
+	}
 
-	t.Run("large sponsor lists overflow gracefully", func(t *testing.T) {
-		t.Parallel()
-		var manyActive, manyPast []string
-		for i := range 36 {
-			manyActive = append(manyActive, fmt.Sprintf("active-sponsor-%02d", i+1))
-		}
-		for i := range 52 {
-			manyPast = append(manyPast, fmt.Sprintf("past-sponsor-%02d", i+1))
-		}
-
-		r := NewRenderer(mocha)
-		raw, err := r.RenderSponsorsBanner(SponsorsData{
-			Active: manyActive,
-			Past:   manyPast,
-		})
-		if err != nil {
-			t.Fatalf("RenderSponsorsBanner(overflow) error: %v", err)
-		}
-		assertValidGitHubSVG(t, "sponsors-overflow", raw)
-		s := string(raw)
-
-		reMore := regexp.MustCompile(`\+\d+ more`)
-		matches := reMore.FindAllString(s, -1)
-		if len(matches) != 2 {
-			t.Errorf("expected +N more overflow markers for both active and past lists, got %v", matches)
-		}
-		m := reRootDims.FindStringSubmatch(s)
-		if len(m) != 3 {
-			t.Fatalf("missing root width/height")
-		}
-		h, _ := strconv.Atoi(m[2])
-		if h > 220 {
-			t.Errorf("overflow height = %d, expected bounded height <= 220", h)
-		}
-	})
+	if _, err := NewRenderer(CatppuccinMochaPalette()).RenderPodcastLogo("https://example.com/logo.png"); err == nil {
+		t.Error("RenderPodcastLogo must reject external HTTP URLs")
+	}
 }
 
 func TestRenderFooter(t *testing.T) {

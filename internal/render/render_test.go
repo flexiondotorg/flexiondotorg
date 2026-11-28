@@ -121,6 +121,12 @@ func TestPictureTag(t *testing.T) {
 	if gotEmpty := PictureTag("./assets", "", "Empty", 100); gotEmpty != "" {
 		t.Errorf("PictureTag(empty) = %q, want empty", gotEmpty)
 	}
+
+	gotAligned := PictureTagAligned("./assets", "podcast-logo", "Linux Matters Podcast", "right", 160, 160)
+	wantAligned := `<picture><source media="(prefers-color-scheme: dark)" srcset="./assets/podcast-logo-dark.svg"><img align="right" src="./assets/podcast-logo-light.svg" alt="Linux Matters Podcast" width="160" height="160"></picture>`
+	if gotAligned != wantAligned {
+		t.Errorf("PictureTagAligned() =\n%s\nwant:\n%s", gotAligned, wantAligned)
+	}
 }
 
 func TestRenderTemplateHelpersAndConditionals(t *testing.T) {
@@ -303,10 +309,11 @@ func TestRenderREADMETemplateLayoutAndVideosSection(t *testing.T) {
 				},
 			},
 			Podcast: &FeedView{
-				Enabled:  true,
-				Title:    "Linux Matters Podcast",
-				SiteURL:  "https://linuxmatters.sh",
-				CoverURL: "https://example.com/cover.png",
+				Enabled:   true,
+				Title:     "Linux Matters Podcast",
+				SiteURL:   "https://linuxmatters.sh",
+				CoverURL:  "https://example.com/cover.png",
+				CoverBase: "podcast-logo",
 				Items: []rss.Item{
 					{
 						Title:       "Episode 1",
@@ -379,6 +386,7 @@ func TestRenderREADMETemplateLayoutAndVideosSection(t *testing.T) {
 		"./assets/project-quickemu-dark.svg",
 		`<a href="https://github.com/sponsors/flexiondotorg"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/sponsors-dark.svg"><img src="./assets/sponsors-light.svg" alt="Sponsor on GitHub" width="840"></picture></a>`,
 		"./assets/section-podcast-dark.svg",
+		`<a href="https://linuxmatters.sh"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/podcast-logo-dark.svg"><img align="right" src="./assets/podcast-logo-light.svg" alt="Linux Matters Podcast" width="160" height="160"></picture></a>`,
 		"- **#94** · **[Episode 1](https://linuxmatters.sh/1)** · `35 min` (today)",
 		"  - Short episode subtitle.",
 		"- **[Episode Plain](https://linuxmatters.sh/2)** (2 days ago)",
