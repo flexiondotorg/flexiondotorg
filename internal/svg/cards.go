@@ -67,7 +67,7 @@ func (r *Renderer) RenderProjectCard(data ProjectCardData) ([]byte, error) {
 	delay := math.Max(0, data.DelaySeconds)
 	extraDefs := fmt.Sprintf(`
   <clipPath id="card-clip">
-    <rect x="1.75" y="1.75" width="404.5" height="178.5" rx="11.25"/>
+    <rect x="1" y="0.5" width="406" height="180" rx="12"/>
   </clipPath>
   <linearGradient id="card-top-accent" x1="0%%" y1="0%%" x2="100%%" y2="0%%">
     <stop offset="0%%" stop-color="%s" stop-opacity="0"/>
@@ -125,7 +125,7 @@ func (r *Renderer) RenderProjectCard(data ProjectCardData) ([]byte, error) {
 
 <!-- Staggered top-edge glint -->
 <g clip-path="url(#card-clip)">
-  <rect x="0" y="1.75" width="120" height="2.5" rx="1.25" fill="url(#cat-glint)" class="vitrine-card-glint"/>
+  <rect x="0" y="0.5" width="120" height="1.5" rx="0.75" fill="url(#cat-glint)" class="vitrine-card-glint"/>
 </g>
 
 <!-- Unframed 64x64 project logo -->
@@ -209,8 +209,8 @@ func (r *Renderer) renderVersionPill(version string, fresh bool) (string, int) {
 
 // RenderPackageHost renders a 198x78 Catppuccin Haberdasher package repository
 // card sized so four tiles fit cleanly per row, with a single 1.5px Surface1
-// border, clipped slim Catppuccin top bar with staggered top-edge glint, and
-// unframed 40x40 host logo.
+// border, tapered 1px rounded top-edge neon highlight with staggered top-edge
+// glint, and unframed 40x40 host logo.
 func (r *Renderer) RenderPackageHost(data PackageHostData) ([]byte, error) {
 	p := r.palette
 	name := strings.ToUpper(TruncateText(fallbackString(data.Name, "REPO"), 12))
@@ -230,10 +230,23 @@ func (r *Renderer) RenderPackageHost(data PackageHostData) ([]byte, error) {
 
 	logoArt := r.renderLogoArt(strings.ToLower(name), name, data.LogoSVG, data.LogoDataURI, 14, 20, 40)
 	delay := math.Max(0, data.DelaySeconds)
-	extraDefs := `
+	extraDefs := fmt.Sprintf(`
   <clipPath id="host-clip">
-    <rect x="1.75" y="1.75" width="194.5" height="74.5" rx="9.25"/>
-  </clipPath>`
+    <rect x="1" y="0.5" width="196" height="76" rx="10"/>
+  </clipPath>
+  <linearGradient id="host-top-accent" x1="0%%" y1="0%%" x2="100%%" y2="0%%">
+    <stop offset="0%%" stop-color="%s" stop-opacity="0"/>
+    <stop offset="10%%" stop-color="%s" stop-opacity="1"/>
+    <stop offset="50%%" stop-color="%s" stop-opacity="1"/>
+    <stop offset="90%%" stop-color="%s" stop-opacity="1"/>
+    <stop offset="100%%" stop-color="%s" stop-opacity="0"/>
+  </linearGradient>`,
+		escapeXML(p.AccentPrimary),
+		escapeXML(p.AccentPrimary),
+		escapeXML(p.AccentSecondary),
+		escapeXML(p.AccentTertiary),
+		escapeXML(p.AccentTertiary),
+	)
 
 	out := fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" width="198" height="78" viewBox="0 0 198 78" role="img" aria-label="%s package repository">
 %s
@@ -253,10 +266,12 @@ func (r *Renderer) RenderPackageHost(data PackageHostData) ([]byte, error) {
 <!-- Single 1.5px Surface1 outer border -->
 <rect x="1" y="1" width="196" height="76" rx="10" fill="url(#card-bg)" stroke="%s" stroke-width="1.5"/>
 
-<!-- Clipped slim 2.5px Catppuccin top bar with staggered top-edge glint -->
+<!-- Tapered 1px Catppuccin top-edge neon highlight following rx=10 corners -->
+<path d="M 1 11 A 10 10 0 0 1 11 1 L 187 1 A 10 10 0 0 1 197 11" fill="none" stroke="url(#host-top-accent)" stroke-width="1"/>
+
+<!-- Staggered top-edge glint -->
 <g clip-path="url(#host-clip)">
-  <rect x="0" y="1" width="198" height="3.25" fill="url(#cat-accent)"/>
-  <rect x="0" y="1.75" width="76" height="2.5" rx="1.25" fill="url(#cat-glint)" class="vitrine-host-glint"/>
+  <rect x="0" y="0.5" width="76" height="1.5" rx="0.75" fill="url(#cat-glint)" class="vitrine-host-glint"/>
 </g>
 
 <!-- Unframed 40x40 host logo -->

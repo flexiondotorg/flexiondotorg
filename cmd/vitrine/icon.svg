@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="vitrine-icon-title">
+  <title id="vitrine-icon-title">Vitrine</title>
+  <defs>
+    <linearGradient id="vitrine-tile-bg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1e1e2e"/>
+      <stop offset="100%" stop-color="#181825"/>
+    </linearGradient>
+    <radialGradient id="vitrine-warm-glow" cx="50%" cy="44%" r="44%">
+      <stop offset="0%" stop-color="#fab387" stop-opacity="0.28"/>
+      <stop offset="52%" stop-color="#cba6f7" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#1e1e2e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="vitrine-glass-fill" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#94e2d5" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#89b4fa" stop-opacity="0.07"/>
+    </linearGradient>
+    <linearGradient id="vitrine-frame-stroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#cba6f7"/>
+      <stop offset="55%" stop-color="#89b4fa"/>
+      <stop offset="100%" stop-color="#94e2d5"/>
+    </linearGradient>
+    <linearGradient id="vitrine-sheen" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="vitrine-orb-fill" cx="35%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#f9e2af"/>
+      <stop offset="60%" stop-color="#fab387"/>
+      <stop offset="100%" stop-color="#f5c2e7"/>
+    </radialGradient>
+    <clipPath id="vitrine-glass-clip">
+      <rect x="14" y="12" width="36" height="34" rx="3.5"/>
+    </clipPath>
+  </defs>
+
+  <!-- Catppuccin Mocha rounded tile -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#vitrine-tile-bg)" stroke="#45475a" stroke-width="1.5"/>
+
+  <!-- Warm accent glow behind display cabinet -->
+  <circle cx="32" cy="30" r="24" fill="url(#vitrine-warm-glow)"/>
+
+  <!-- Glass display cabinet interior -->
+  <rect x="13" y="11" width="38" height="36" rx="4.5" fill="url(#vitrine-glass-fill)"/>
+
+  <!-- Subtle diagonal glass sheen bands -->
+  <g clip-path="url(#vitrine-glass-clip)">
+    <g transform="skewX(-24)">
+      <rect x="22" y="10" width="11" height="40" fill="url(#vitrine-sheen)"/>
+      <rect x="37" y="10" width="4.5" height="40" fill="url(#vitrine-sheen)" opacity="0.6"/>
+    </g>
+    <line x1="18" y1="24" x2="26.5" y2="15.5" stroke="#94e2d5" stroke-width="2" stroke-linecap="round" opacity="0.72"/>
+    <line x1="25" y1="24" x2="29.8" y2="19.2" stroke="#94e2d5" stroke-width="1.7" stroke-linecap="round" opacity="0.45"/>
+  </g>
+
+  <!-- Interior shelf and displayed pieces -->
+  <line x1="15" y1="32" x2="49" y2="32" stroke="#89b4fa" stroke-width="2" opacity="0.82"/>
+  <circle cx="38" cy="25.5" r="6.5" fill="#fab387" opacity="0.22"/>
+  <circle cx="38" cy="25.5" r="3.8" fill="url(#vitrine-orb-fill)"/>
+  <rect x="22" y="37.5" width="20" height="4.5" rx="2.25" fill="#cba6f7" opacity="0.78"/>
+
+  <!-- Glass cabinet frame, base plinth, and legs -->
+  <rect x="13" y="11" width="38" height="36" rx="4.5" fill="none" stroke="url(#vitrine-frame-stroke)" stroke-width="2.5"/>
+  <line x1="10" y1="47" x2="54" y2="47" stroke="#cba6f7" stroke-width="2.6" stroke-linecap="round"/>
+  <line x1="18" y1="47" x2="18" y2="53.5" stroke="#cba6f7" stroke-width="2.6" stroke-linecap="round"/>
+  <line x1="46" y1="47" x2="46" y2="53.5" stroke="#cba6f7" stroke-width="2.6" stroke-linecap="round"/>
+</svg>

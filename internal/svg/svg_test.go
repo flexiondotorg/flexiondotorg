@@ -586,6 +586,8 @@ func TestNavPillsAndProjectAndHostDetails(t *testing.T) {
 		`offset="10%"`,
 		`offset="90%"`,
 		`d="M 1 13 A 12 12 0 0 1 13 1 L 395 1 A 12 12 0 0 1 407 13" fill="none" stroke="url(#card-top-accent)" stroke-width="1"`,
+		`x="1" y="0.5" width="406" height="180" rx="12"`,
+		`y="0.5" width="120" height="1.5" rx="0.75"`,
 		`vitrine-card-glint`,
 		`fill="url(#cat-glint)" class="vitrine-card-glint"`,
 		`6.5s ease-in-out 1.25s infinite`,
@@ -649,6 +651,13 @@ func TestNavPillsAndProjectAndHostDetails(t *testing.T) {
 	for _, want := range []string{
 		`width="198" height="78"`,
 		`x="14" y="20" width="40" height="40"`,
+		`id="host-top-accent"`,
+		`stop-opacity="0"`,
+		`offset="10%"`,
+		`offset="90%"`,
+		`d="M 1 11 A 10 10 0 0 1 11 1 L 187 1 A 10 10 0 0 1 197 11" fill="none" stroke="url(#host-top-accent)" stroke-width="1"`,
+		`x="1" y="0.5" width="196" height="76" rx="10"`,
+		`y="0.5" width="76" height="1.5" rx="0.75"`,
 		`vitrine-host-glint`,
 		`fill="url(#cat-glint)" class="vitrine-host-glint"`,
 		`6.5s ease-in-out 0.90s infinite`,
@@ -659,7 +668,7 @@ func TestNavPillsAndProjectAndHostDetails(t *testing.T) {
 			t.Errorf("RenderPackageHost missing %q", want)
 		}
 	}
-	for _, forbidden := range []string{"<polygon", "url(#cat-sheen)", "skewX", "vitrine-host-sheen"} {
+	for _, forbidden := range []string{"<polygon", "url(#cat-sheen)", "skewX", "vitrine-host-sheen", `height="3.25"`} {
 		if strings.Contains(hostStr, forbidden) {
 			t.Errorf("RenderPackageHost must not contain %q", forbidden)
 		}

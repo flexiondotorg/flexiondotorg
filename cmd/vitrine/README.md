@@ -1,4 +1,12 @@
-# Vitrine
+<p align="center">
+  <a href="https://github.com/flexiondotorg/flexiondotorg/tree/main/cmd/vitrine"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg"><img src="assets/hero-light.svg" alt="Vitrine"></picture></a>
+</p>
+
+<p align="center">
+  <a href="https://bsky.app/profile/wimpys.world"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/link-bluesky-dark.svg"><img src="assets/link-bluesky-light.svg" alt="Bluesky"></picture></a>
+  <a href="https://wimpysworld.social/@martin"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/link-mastodon-dark.svg"><img src="assets/link-mastodon-light.svg" alt="Mastodon"></picture></a>
+  <a href="https://www.linkedin.com/in/martinwimpress/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/link-linkedin-dark.svg"><img src="assets/link-linkedin-light.svg" alt="LinkedIn"></picture></a>
+</p>
 
 Vitrine is a Go command-line interface (CLI) that builds dynamic README files for GitHub profiles and animated Scalable Vector Graphics (SVG) tiles. Every tile comes in dark and light variants that follow GitHub colour settings automatically.
 
@@ -138,3 +146,7 @@ The workflow grants only `contents: write` on the built-in `GITHUB_TOKEN` and ne
 4. Commits `README.md` to `main` only when the rendered Markdown changes.
 
 See [docs/vitrine.md](../../docs/vitrine.md) for the full architecture, palette tables, SVG animation rules, and organisation mirror workflow.
+
+<p align="center">
+  <a href="https://github.com/sponsors/flexiondotorg"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/sponsors-dark.svg"><img src="assets/sponsors-light.svg" alt="Sponsor Martin Wimpress on GitHub"></picture></a>
+</p>
