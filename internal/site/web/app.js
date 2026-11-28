@@ -2228,7 +2228,7 @@ function computeScrabbleSlots() {
   const availStageH = Math.max(220, viewportH - stageTopY - footerReserve);
 
   const lines = viewportW < 680 ? ABOUT_LINES_NARROW : ABOUT_LINES;
-  const tileGapFrac = 0.13;
+  const tileGapFrac = 0.11;
   const wordGapFrac = 1.0;
   const rowGapFrac = 0.52;
 
@@ -2263,7 +2263,7 @@ function computeScrabbleSlots() {
   );
   state.layout.tileSize = tileSize;
 
-  const tileGap = Math.max(2, tileSize * tileGapFrac);
+  const tileGap = Math.max(1.5, tileSize * tileGapFrac);
   const wordGap = Math.max(12, tileSize * wordGapFrac);
   const rowGap = Math.max(9, tileSize * rowGapFrac);
 
