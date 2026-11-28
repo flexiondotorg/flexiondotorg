@@ -134,6 +134,8 @@ type RenderData struct {
 	StatsFile     string
 	SectionBases  map[string]string
 	SectionFiles  map[string]string
+	FooterBase    string
+	FooterFile    string
 	VideosHeading string
 	Twitch        *TwitchView
 	GitHub        *gh.ProfileData

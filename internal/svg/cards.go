@@ -8,9 +8,9 @@ import (
 )
 
 // RenderProjectCard renders a 408x182 Catppuccin project card with a single
-// 1.5px Surface1 border, clipped slim Catppuccin top accent bar with staggered
-// top-edge glint, unframed 64x64 logo, 4-line wrapped description, and clean
-// 3-part footer.
+// 1.5px Surface1 border, tapered 1px rounded top-edge neon highlight with
+// staggered top-edge glint, unframed 64x64 logo, 4-line wrapped description,
+// and clean 3-part footer.
 func (r *Renderer) RenderProjectCard(data ProjectCardData) ([]byte, error) {
 	p := r.palette
 	name := fallbackString(data.Name, fallbackString(data.Slug, "Project"))
@@ -65,10 +65,23 @@ func (r *Renderer) RenderProjectCard(data ProjectCardData) ([]byte, error) {
 	}
 
 	delay := math.Max(0, data.DelaySeconds)
-	extraDefs := `
+	extraDefs := fmt.Sprintf(`
   <clipPath id="card-clip">
     <rect x="1.75" y="1.75" width="404.5" height="178.5" rx="11.25"/>
-  </clipPath>`
+  </clipPath>
+  <linearGradient id="card-top-accent" x1="0%%" y1="0%%" x2="100%%" y2="0%%">
+    <stop offset="0%%" stop-color="%s" stop-opacity="0"/>
+    <stop offset="10%%" stop-color="%s" stop-opacity="1"/>
+    <stop offset="50%%" stop-color="%s" stop-opacity="1"/>
+    <stop offset="90%%" stop-color="%s" stop-opacity="1"/>
+    <stop offset="100%%" stop-color="%s" stop-opacity="0"/>
+  </linearGradient>`,
+		escapeXML(p.AccentPrimary),
+		escapeXML(p.AccentPrimary),
+		escapeXML(p.AccentSecondary),
+		escapeXML(p.AccentTertiary),
+		escapeXML(p.AccentTertiary),
+	)
 
 	out := fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" width="408" height="182" viewBox="0 0 408 182" role="img" aria-label="%s">
 %s
@@ -107,9 +120,11 @@ func (r *Renderer) RenderProjectCard(data ProjectCardData) ([]byte, error) {
 <!-- Single 1.5px Surface1 outer border -->
 <rect x="1" y="1" width="406" height="180" rx="12" fill="url(#card-bg)" stroke="%s" stroke-width="1.5"/>
 
-<!-- Clipped slim 2.5px Catppuccin top bar with staggered top-edge glint -->
+<!-- Tapered 1px Catppuccin top-edge neon highlight following rx=12 corners -->
+<path d="M 1 13 A 12 12 0 0 1 13 1 L 395 1 A 12 12 0 0 1 407 13" fill="none" stroke="url(#card-top-accent)" stroke-width="1"/>
+
+<!-- Staggered top-edge glint -->
 <g clip-path="url(#card-clip)">
-  <rect x="0" y="1" width="408" height="3.25" fill="url(#cat-accent)"/>
   <rect x="0" y="1.75" width="120" height="2.5" rx="1.25" fill="url(#cat-glint)" class="vitrine-card-glint"/>
 </g>
 

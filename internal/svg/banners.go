@@ -559,7 +559,7 @@ func computeSponsorsLayout(data SponsorsData, cta string) sponsorsLayout {
 		}
 	}
 	if subheadline == "" && len(active) == 0 {
-		subheadline = "Support ongoing open-source tools, packages, and projects on GitHub."
+		subheadline = "Treat me to a coffee, help cover hosting, infrastructure, and signing costs."
 	}
 	headline = TruncateText(headline, 46)
 
@@ -569,7 +569,7 @@ func computeSponsorsLayout(data SponsorsData, cta string) sponsorsLayout {
 	const textX = 34.0
 	availTextW := float64(pillX) - 26.0 - textX
 	sponsorLineChars := max(48, int(math.Floor(availTextW/7.4)))
-	subLineChars := max(44, int(math.Floor(availTextW/7.8)))
+	subLineChars := max(44, int(math.Floor(availTextW/7.2)))
 
 	subLines := WrapText(subheadline, subLineChars, 2)
 	activeLines := wrapSponsorLines("Sponsored by ", active, sponsorLineChars, sponsorsMaxActive)
@@ -809,6 +809,121 @@ func (r *Renderer) RenderSponsorsBanner(data SponsorsData) ([]byte, error) {
 		lay.pillX, formatFloat(pillY), lay.pillW, formatFloat(pillH),
 		formatFloat(ctaIconX), formatFloat(ctaIconY), navIconPaths["heart"], escapeXML(p.AccentRed),
 		formatFloat(ctaTextX), formatFloat(ctaTextY), fontSans, escapeXML(p.Text), escapeXML(cta),
+	)
+
+	return []byte(out), nil
+}
+
+// RenderFooter renders a slim 840x44 Catppuccin Glass Pane Reflection footer
+// tile with a neutral 1.5px Surface1 border, miniature 20x20 inline vitrine
+// display cabinet icon, "Crafted with Vitrine" label, right-aligned monospace
+// repository metadata, and an ultra-subtle angled dual-band glass sheen sweep
+// over a calm 20s cycle.
+func (r *Renderer) RenderFooter(data FooterData) ([]byte, error) {
+	p := r.palette
+	prefix := strings.TrimSpace(data.Prefix)
+	if prefix == "" {
+		prefix = "Crafted with"
+	}
+	brand := strings.TrimSpace(data.Brand)
+	if brand == "" {
+		brand = "Vitrine"
+	}
+	meta := TruncateText(fallbackString(data.Meta, "flexiondotorg/flexiondotorg"), 36)
+
+	primaryOpacity := "0.055"
+	secondaryOpacity := "0.025"
+	if p.IsLight {
+		primaryOpacity = "0.18"
+		secondaryOpacity = "0.09"
+	}
+
+	extraDefs := fmt.Sprintf(`
+  <clipPath id="footer-clip">
+    <rect x="1.75" y="1.75" width="836.5" height="40.5" rx="9.25"/>
+  </clipPath>
+  <linearGradient id="footer-glass-primary" x1="0%%" y1="0%%" x2="100%%" y2="0%%">
+    <stop offset="0%%" stop-color="#ffffff" stop-opacity="0"/>
+    <stop offset="35%%" stop-color="#ffffff" stop-opacity="%s"/>
+    <stop offset="65%%" stop-color="#ffffff" stop-opacity="%s"/>
+    <stop offset="100%%" stop-color="#ffffff" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="footer-glass-secondary" x1="0%%" y1="0%%" x2="100%%" y2="0%%">
+    <stop offset="0%%" stop-color="#ffffff" stop-opacity="0"/>
+    <stop offset="40%%" stop-color="#ffffff" stop-opacity="%s"/>
+    <stop offset="60%%" stop-color="#ffffff" stop-opacity="%s"/>
+    <stop offset="100%%" stop-color="#ffffff" stop-opacity="0"/>
+  </linearGradient>`,
+		primaryOpacity, primaryOpacity,
+		secondaryOpacity, secondaryOpacity,
+	)
+
+	aria := fmt.Sprintf("%s %s", prefix, brand)
+
+	out := fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" width="840" height="44" viewBox="0 0 840 44" role="img" aria-label="%s">
+%s
+<style>
+  @keyframes vitrine-footer-sheen {
+    0%% { transform: translateX(-80px); opacity: 0; }
+    2%% { opacity: 1; }
+    12%% { opacity: 1; }
+    14%% { transform: translateX(900px); opacity: 0; }
+    100%% { transform: translateX(900px); opacity: 0; }
+  }
+  .vitrine-footer-sheen {
+    opacity: 0;
+    animation: vitrine-footer-sheen 20s ease-in-out infinite;
+  }
+  %s
+</style>
+
+<!-- Single 1.5px neutral Surface1 outer border -->
+<rect x="1" y="1" width="838" height="42" rx="10" fill="url(#card-bg)" stroke="%s" stroke-width="1.5"/>
+
+<!-- Ultra-subtle diagonal dual-band glass pane reflection sweep -->
+<g clip-path="url(#footer-clip)">
+  <g class="vitrine-footer-sheen">
+    <g transform="skewX(-25)">
+      <rect x="0" y="-10" width="28" height="64" fill="url(#footer-glass-primary)"/>
+      <rect x="38" y="-10" width="10" height="64" fill="url(#footer-glass-secondary)"/>
+    </g>
+  </g>
+</g>
+
+<!-- Miniature 20x20 inline glass display cabinet (vitrine) icon -->
+<svg x="18" y="12" width="20" height="20" viewBox="0 0 20 20">
+  <rect x="3" y="2.25" width="14" height="13.5" rx="1.75" fill="%s" fill-opacity="0.12" stroke="%s" stroke-width="1.35"/>
+  <line x1="5.5" y1="7.5" x2="8.5" y2="4.2" stroke="%s" stroke-width="1" stroke-linecap="round" opacity="0.7"/>
+  <line x1="8" y1="7.5" x2="9.6" y2="5.7" stroke="%s" stroke-width="0.9" stroke-linecap="round" opacity="0.45"/>
+  <line x1="3.75" y1="10.25" x2="16.25" y2="10.25" stroke="%s" stroke-width="1" opacity="0.75"/>
+  <circle cx="12.5" cy="8.25" r="1.25" fill="%s"/>
+  <rect x="6.5" y="12.25" width="7" height="1.5" rx="0.75" fill="%s" opacity="0.65"/>
+  <line x1="2" y1="15.75" x2="18" y2="15.75" stroke="%s" stroke-width="1.35" stroke-linecap="round"/>
+  <line x1="5" y1="15.75" x2="5" y2="18" stroke="%s" stroke-width="1.35" stroke-linecap="round"/>
+  <line x1="15" y1="15.75" x2="15" y2="18" stroke="%s" stroke-width="1.35" stroke-linecap="round"/>
+</svg>
+
+<!-- Left Crafted with Vitrine wordmark -->
+<text x="48" y="26.5" font-family="%s" font-size="13" fill="%s">%s <tspan font-weight="700" fill="%s">%s</tspan></text>
+
+<!-- Right muted monospace label -->
+<text x="820" y="26" text-anchor="end" font-family="%s" font-size="11" fill="%s">%s</text>
+</svg>`,
+		escapeXML(aria),
+		r.baseDefs(extraDefs),
+		reducedMotionCSS,
+		escapeXML(p.Surface1),
+		escapeXML(p.AccentTertiary), escapeXML(p.AccentPrimary),
+		escapeXML(p.AccentTertiary),
+		escapeXML(p.AccentTertiary),
+		escapeXML(p.AccentSecondary),
+		escapeXML(p.AccentSecondary),
+		escapeXML(p.AccentPrimary),
+		escapeXML(p.AccentPrimary),
+		escapeXML(p.AccentPrimary),
+		escapeXML(p.AccentPrimary),
+		fontSans, escapeXML(p.Subtext), escapeXML(prefix), escapeXML(p.Text), escapeXML(brand),
+		fontMono, escapeXML(p.Muted), escapeXML(meta),
 	)
 
 	return []byte(out), nil

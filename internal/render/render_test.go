@@ -288,6 +288,8 @@ func TestRenderREADMETemplateLayoutAndVideosSection(t *testing.T) {
 				"blog":          "section-blog",
 				"videos":        "section-videos",
 			},
+			FooterBase:    "footer",
+			FooterFile:    "footer-light.svg",
 			VideosHeading: "VIDEOS & STREAMS",
 			GitHub: &gh.ProfileData{
 				Contributions: []gh.Contribution{
@@ -397,7 +399,7 @@ func TestRenderREADMETemplateLayoutAndVideosSection(t *testing.T) {
 		`alt="VIDEOS &amp; STREAMS"`,
 		"[Video 1](https://youtube.com/watch?v=1)",
 		"./assets/twitch-status-dark.svg",
-		`<p align="center"><sub>Crafted with <a href="https://github.com/flexiondotorg/flexiondotorg/tree/main/cmd/vitrine">Vitrine</a></sub></p>`,
+		`<a href="https://github.com/flexiondotorg/flexiondotorg/tree/main/cmd/vitrine"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/footer-dark.svg"><img src="./assets/footer-light.svg" alt="Crafted with Vitrine" width="840"></picture></a>`,
 	}
 	prevIdx := -1
 	for _, marker := range orderMarkers {
@@ -411,7 +413,7 @@ func TestRenderREADMETemplateLayoutAndVideosSection(t *testing.T) {
 		prevIdx = idx
 	}
 
-	const wantFooter = `<p align="center"><sub>Crafted with <a href="https://github.com/flexiondotorg/flexiondotorg/tree/main/cmd/vitrine">Vitrine</a></sub></p>`
+	const wantFooter = "<p align=\"center\">\n  <a href=\"https://github.com/flexiondotorg/flexiondotorg/tree/main/cmd/vitrine\"><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"./assets/footer-dark.svg\"><img src=\"./assets/footer-light.svg\" alt=\"Crafted with Vitrine\" width=\"840\"></picture></a>\n</p>"
 	if !strings.HasSuffix(strings.TrimSpace(readme), wantFooter) {
 		t.Errorf("rendered README must end with Vitrine footer %q:\n%s", wantFooter, readme)
 	}
@@ -503,6 +505,21 @@ func TestRenderREADMETemplateLayoutAndVideosSection(t *testing.T) {
 		}
 		if !strings.Contains(got, `href="https://github.com/sponsors/flexiondotorg">Sponsor on GitHub</a>`) {
 			t.Errorf("nil Sponsors fallback link missing:\n%s", got)
+		}
+	})
+
+	t.Run("empty footer fallback", func(t *testing.T) {
+		t.Parallel()
+		d := makeData()
+		d.FooterBase = ""
+		b, err := File(tmplPath, d)
+		if err != nil {
+			t.Fatalf("File error: %v", err)
+		}
+		got := string(b)
+		const fallbackFooter = `<p align="center"><sub>Crafted with <a href="https://github.com/flexiondotorg/flexiondotorg/tree/main/cmd/vitrine">Vitrine</a></sub></p>`
+		if !strings.HasSuffix(strings.TrimSpace(got), fallbackFooter) {
+			t.Errorf("empty FooterBase must fall back to text footer %q:\n%s", fallbackFooter, got)
 		}
 	})
 }

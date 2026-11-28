@@ -532,6 +532,9 @@ func generateSVGs(
 	if err := renderSponsorsBanner(sr, cfg.GitHub, data.GitHub, writeAsset, data); err != nil {
 		return err
 	}
+	if err := renderFooterBanner(sr, cfg, writeAsset, data); err != nil {
+		return err
+	}
 	return renderTwitchTiles(sr, cfg.Twitch, twitchStatus, includePreviewTiles, writeAsset, data)
 }
 
@@ -956,6 +959,31 @@ func renderSponsorsBanner(
 		DarkFile:  darkFile,
 		File:      lightFile,
 	}
+	return nil
+}
+
+func renderFooterBanner(
+	sr svgRenderers,
+	cfg *config.Config,
+	writeAsset func(string, []byte) error,
+	data *render.RenderData,
+) error {
+	meta := "vitrine"
+	if handle := strings.TrimSpace(cfg.Profile.Handle); handle != "" {
+		meta = handle + "/" + handle
+	}
+
+	lightFile, _, err := writeDualSVG(sr, writeAsset, "footer", func(r *svg.Renderer) ([]byte, error) {
+		return r.RenderFooter(svg.FooterData{
+			Meta: meta,
+		})
+	})
+	if err != nil {
+		return err
+	}
+
+	data.FooterBase = "footer"
+	data.FooterFile = lightFile
 	return nil
 }
 

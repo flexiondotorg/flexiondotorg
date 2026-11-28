@@ -277,6 +277,7 @@ output:
 		`./assets/section-videos-dark.svg`,
 		`alt="VIDEOS &amp; STREAMS"`,
 		`./assets/twitch-status-dark.svg`,
+		`<a href="https://github.com/flexiondotorg/flexiondotorg/tree/main/cmd/vitrine"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/footer-dark.svg"><img src="./assets/footer-light.svg" alt="Crafted with Vitrine" width="840"></picture></a>`,
 		`[**external/repo**](https://github.com/external/repo)`,
 		`[**other/project**](https://github.com/other/project) · ` + "`★ 13,647`",
 		`**[First Post](https://example.com/posts/1)** (today)`,
@@ -304,6 +305,7 @@ output:
 		`./assets/section-videos-dark.svg`,
 		`[First Video](https://youtube.com/watch?v=abc123)`,
 		`./assets/twitch-status-dark.svg`,
+		`./assets/footer-dark.svg`,
 	}
 	prevIdx := -1
 	for _, marker := range ordered {
@@ -343,6 +345,7 @@ output:
 		"section-starred-light.svg", "section-starred-dark.svg",
 		"section-blog-light.svg", "section-blog-dark.svg",
 		"section-videos-light.svg", "section-videos-dark.svg",
+		"footer-light.svg", "footer-dark.svg",
 		"twitch-status-light.svg", "twitch-status-dark.svg",
 		"twitch-live-demo-light.svg", "twitch-live-demo-dark.svg",
 		"twitch-offline-demo-light.svg", "twitch-offline-demo-dark.svg",
@@ -415,13 +418,13 @@ output:
 	if strings.Contains(darkPanel, "-light.svg") || strings.Contains(darkPanel, "<picture>") {
 		t.Errorf("dark preview panel must display -dark.svg directly without <picture> or -light.svg:\n%s", darkPanel)
 	}
-	if !strings.Contains(darkPanel, `./assets/hero-dark.svg`) || !strings.Contains(darkPanel, `./assets/sponsors-dark.svg`) || !strings.Contains(darkPanel, `./assets/podcast-apple-podcasts-dark.svg`) || !strings.Contains(darkPanel, `./assets/twitch-live-demo-dark.svg`) {
+	if !strings.Contains(darkPanel, `./assets/hero-dark.svg`) || !strings.Contains(darkPanel, `./assets/sponsors-dark.svg`) || !strings.Contains(darkPanel, `./assets/footer-dark.svg`) || !strings.Contains(darkPanel, `./assets/podcast-apple-podcasts-dark.svg`) || !strings.Contains(darkPanel, `./assets/twitch-live-demo-dark.svg`) {
 		t.Errorf("dark preview panel missing -dark.svg assets")
 	}
 	if strings.Contains(lightPanel, "-dark.svg") || strings.Contains(lightPanel, "<picture>") {
 		t.Errorf("light preview panel must display -light.svg directly without <picture> or -dark.svg:\n%s", lightPanel)
 	}
-	if !strings.Contains(lightPanel, `./assets/hero-light.svg`) || !strings.Contains(lightPanel, `./assets/sponsors-light.svg`) || !strings.Contains(lightPanel, `./assets/podcast-apple-podcasts-light.svg`) || !strings.Contains(lightPanel, `./assets/twitch-offline-demo-light.svg`) {
+	if !strings.Contains(lightPanel, `./assets/hero-light.svg`) || !strings.Contains(lightPanel, `./assets/sponsors-light.svg`) || !strings.Contains(lightPanel, `./assets/footer-light.svg`) || !strings.Contains(lightPanel, `./assets/podcast-apple-podcasts-light.svg`) || !strings.Contains(lightPanel, `./assets/twitch-offline-demo-light.svg`) {
 		t.Errorf("light preview panel missing -light.svg assets")
 	}
 

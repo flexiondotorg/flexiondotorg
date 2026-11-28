@@ -228,3 +228,10 @@ type SponsorsData struct {
 	Subheadline string
 	CTA         string
 }
+
+// FooterData configures the full-width Glass Pane Reflection footer tile.
+type FooterData struct {
+	Prefix string
+	Brand  string
+	Meta   string
+}

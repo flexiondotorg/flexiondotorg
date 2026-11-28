@@ -147,4 +147,12 @@
 {{- end}}
 {{- end}}
 
+{{- if .FooterBase}}
+
+<p align="center">
+  <a href="https://github.com/flexiondotorg/flexiondotorg/tree/main/cmd/vitrine">{{pictureTag .AssetBaseURL .FooterBase "Crafted with Vitrine" 840}}</a>
+</p>
+{{- else}}
+
 <p align="center"><sub>Crafted with <a href="https://github.com/flexiondotorg/flexiondotorg/tree/main/cmd/vitrine">Vitrine</a></sub></p>
+{{- end}}

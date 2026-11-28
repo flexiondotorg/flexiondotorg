@@ -254,6 +254,12 @@ func TestRenderAllTilesStrictCompliance(t *testing.T) {
 		}
 		assertValidGitHubSVG(t, tc.name+"/sponsors", sponsors)
 
+		footer, err := r.RenderFooter(FooterData{Meta: "flexiondotorg/flexiondotorg"})
+		if err != nil {
+			t.Fatalf("%s RenderFooter error: %v", tc.name, err)
+		}
+		assertValidGitHubSVG(t, tc.name+"/footer", footer)
+
 		divider, err := r.RenderSectionDivider(SectionData{
 			Title:    "CURATED PROJECTS",
 			Subtitle: "SORTED BY LATEST RELEASE",
@@ -321,6 +327,8 @@ func TestCatppuccinMochaAndLattePalettesAndFonts(t *testing.T) {
 		out["discord"] = string(b)
 		b, _ = r.RenderSponsorsBanner(SponsorsData{Past: []string{"fredre", "jmelahman"}})
 		out["sponsors"] = string(b)
+		b, _ = r.RenderFooter(FooterData{Meta: "flexiondotorg/flexiondotorg"})
+		out["footer"] = string(b)
 		b, _ = r.RenderSectionDivider(SectionData{Title: "PROJECTS"})
 		out["divider"] = string(b)
 		b, _ = r.RenderTwitchStatus(TwitchData{Live: true, Uptime: "1h 12m"})
@@ -361,7 +369,7 @@ func TestCatppuccinMochaAndLattePalettesAndFonts(t *testing.T) {
 	}
 
 	// Verify Fira Code appears in all monospace tiles.
-	for _, monoTile := range []string{"hero", "project", "host", "discord", "twitch-live"} {
+	for _, monoTile := range []string{"hero", "project", "host", "discord", "footer", "twitch-live"} {
 		if !strings.Contains(mochaTiles[monoTile], "'Fira Code'") {
 			t.Errorf("mocha/%s: missing Fira Code font stack", monoTile)
 		}
@@ -573,6 +581,11 @@ func TestNavPillsAndProjectAndHostDetails(t *testing.T) {
 	for _, want := range []string{
 		`width="408" height="182" viewBox="0 0 408 182"`,
 		`x="20" y="34" width="64" height="64"`,
+		`id="card-top-accent"`,
+		`stop-opacity="0"`,
+		`offset="10%"`,
+		`offset="90%"`,
+		`d="M 1 13 A 12 12 0 0 1 13 1 L 395 1 A 12 12 0 0 1 407 13" fill="none" stroke="url(#card-top-accent)" stroke-width="1"`,
 		`vitrine-card-glint`,
 		`fill="url(#cat-glint)" class="vitrine-card-glint"`,
 		`6.5s ease-in-out 1.25s infinite`,
@@ -594,7 +607,7 @@ func TestNavPillsAndProjectAndHostDetails(t *testing.T) {
 			t.Errorf("RenderProjectCard missing %q", want)
 		}
 	}
-	for _, forbidden := range []string{"<polygon", "url(#cat-sheen)", "skewX", "vitrine-card-sheen", "…"} {
+	for _, forbidden := range []string{"<polygon", "url(#cat-sheen)", "skewX", "vitrine-card-sheen", "…", `height="3.25"`} {
 		if strings.Contains(cardStr, forbidden) {
 			t.Errorf("RenderProjectCard must not contain %q", forbidden)
 		}
@@ -1238,6 +1251,9 @@ func TestRenderSponsorsBanner(t *testing.T) {
 		if !strings.Contains(s, "Enjoy my work?") || !strings.Contains(s, "Sponsor on GitHub") {
 			t.Errorf("empty sponsors SVG missing invitation copy or CTA:\n%s", s)
 		}
+		if !strings.Contains(s, "Treat me to a coffee, help cover hosting, infrastructure, and signing costs.") {
+			t.Errorf("empty sponsors SVG missing updated subtitle copy:\n%s", s)
+		}
 		if strings.Contains(s, "Past sponsors:") || strings.Contains(s, "Sponsored by ") {
 			t.Errorf("empty sponsors SVG must omit sponsor list prefixes")
 		}
@@ -1278,4 +1294,59 @@ func TestRenderSponsorsBanner(t *testing.T) {
 			t.Errorf("overflow height = %d, expected bounded height <= 220", h)
 		}
 	})
+}
+
+func TestRenderFooter(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name             string
+		p                Palette
+		primaryOpacity   string
+		secondaryOpacity string
+	}{
+		{
+			name:             "mocha",
+			p:                CatppuccinMochaPalette(),
+			primaryOpacity:   `stop-opacity="0.055"`,
+			secondaryOpacity: `stop-opacity="0.025"`,
+		},
+		{
+			name:             "latte",
+			p:                CatppuccinLattePalette(),
+			primaryOpacity:   `stop-opacity="0.18"`,
+			secondaryOpacity: `stop-opacity="0.09"`,
+		},
+	}
+
+	for _, tc := range cases {
+		r := NewRenderer(tc.p)
+		raw, err := r.RenderFooter(FooterData{Meta: "flexiondotorg/flexiondotorg"})
+		if err != nil {
+			t.Fatalf("%s RenderFooter error: %v", tc.name, err)
+		}
+		assertValidGitHubSVG(t, "footer-"+tc.name, raw)
+		s := string(raw)
+
+		for _, want := range []string{
+			`width="840" height="44" viewBox="0 0 840 44"`,
+			fmt.Sprintf(`width="838" height="42" rx="10" fill="url(#card-bg)" stroke="%s" stroke-width="1.5"`, tc.p.Surface1),
+			`width="20" height="20" viewBox="0 0 20 20"`,
+			`Crafted with <tspan font-weight="700"`,
+			`>Vitrine</tspan>`,
+			`>flexiondotorg/flexiondotorg</text>`,
+			`skewX(-25)`,
+			`width="28" height="64" fill="url(#footer-glass-primary)"`,
+			`width="10" height="64" fill="url(#footer-glass-secondary)"`,
+			tc.primaryOpacity,
+			tc.secondaryOpacity,
+			`vitrine-footer-sheen 20s ease-in-out infinite`,
+			`14% { transform: translateX(900px); opacity: 0; }`,
+			`100% { transform: translateX(900px); opacity: 0; }`,
+		} {
+			if !strings.Contains(s, want) {
+				t.Errorf("%s RenderFooter missing %q:\n%s", tc.name, want, s)
+			}
+		}
+	}
 }
