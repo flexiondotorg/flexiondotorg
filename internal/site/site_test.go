@@ -544,7 +544,7 @@ site:
 	for _, wantText := range []string{
 		`© 2026 <a href="https://github.com/flexiondotorg"`,
 		">Martin Wimpress</a>",
-		">Built with Go, PixiJS, and Catppuccin</a>",
+		`Built with <a href="https://go.dev/" target="_blank" rel="noopener noreferrer">Go</a>, <a href="https://pixijs.com/" target="_blank" rel="noopener noreferrer">PixiJS</a>, and <a href="https://catppuccin.com/" target="_blank" rel="noopener noreferrer">Catppuccin</a>`,
 		"Sponsor ",
 	} {
 		if !strings.Contains(indexHTML, wantText) {

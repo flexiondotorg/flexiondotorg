@@ -570,7 +570,7 @@ button {
   gap: 8px 20px;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 0.76rem;
+  font-size: 0.88rem;
   line-height: 1.5;
   color: var(--subtext);
 }
@@ -614,6 +614,7 @@ button {
 }
 
 .footer-heart {
+  font-size: 1.05em;
   color: var(--pink);
 }
 
@@ -1301,6 +1302,10 @@ a.detail-stat.is-fresh:hover {
   cursor: default;
 }
 
+.media-player button svg {
+  pointer-events: none;
+}
+
 .player-top {
   display: flex;
   align-items: center;
@@ -1716,7 +1721,7 @@ a.detail-stat.is-fresh:hover {
 
   .footer-bar {
     padding: 10px 14px 16px;
-    font-size: 0.73rem;
+    font-size: 0.84rem;
   }
 }
 

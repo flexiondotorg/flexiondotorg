@@ -9,6 +9,9 @@ const DECKS = [
 // Portrait 5:7 Top Trumps playing-card geometry (logical px, baked at 2x).
 const CARD_W = 224;
 const CARD_H = 314;
+const CARD_PAD = 2;
+const CARD_TEX_W = CARD_W + CARD_PAD * 2;
+const CARD_TEX_H = CARD_H + CARD_PAD * 2;
 const CARD_RADIUS = 14;
 const TEX_SCALE = 2;
 
@@ -111,10 +114,10 @@ const TILT_MAX_Y = 12 * (Math.PI / 180);
 const TILT_MAX_X = 10 * (Math.PI / 180);
 const TILT_PERSPECTIVE_D = 850;
 const FLAT_CARD_CORNERS = [
-  -CARD_W / 2, -CARD_H / 2,
-  CARD_W / 2, -CARD_H / 2,
-  CARD_W / 2, CARD_H / 2,
-  -CARD_W / 2, CARD_H / 2,
+  -(CARD_W / 2 + CARD_PAD), -(CARD_H / 2 + CARD_PAD),
+  CARD_W / 2 + CARD_PAD, -(CARD_H / 2 + CARD_PAD),
+  CARD_W / 2 + CARD_PAD, CARD_H / 2 + CARD_PAD,
+  -(CARD_W / 2 + CARD_PAD), CARD_H / 2 + CARD_PAD,
 ];
 
 const SWIRL_PERIOD_SEC = 200 * Math.PI;
@@ -667,8 +670,9 @@ function buildSoftShadowTexture(w, h, r, pad) {
 }
 
 function buildFoilTexture(w, h, r, flipDiagonal) {
-  const { canvas, ctx } = createCanvas(w, h);
+  const { canvas, ctx } = createCanvas(w + CARD_PAD * 2, h + CARD_PAD * 2);
   ctx.save();
+  ctx.translate(CARD_PAD, CARD_PAD);
   roundedRectPath(ctx, 0, 0, w, h, r);
   ctx.clip();
 
@@ -838,7 +842,8 @@ function drawCardFaceToCanvas(canvas, deckKey, item, p, artwork) {
   const ctx = canvas.getContext('2d');
   ctx.save();
   ctx.setTransform(TEX_SCALE, 0, 0, TEX_SCALE, 0, 0);
-  ctx.clearRect(0, 0, CARD_W, CARD_H);
+  ctx.clearRect(0, 0, CARD_TEX_W, CARD_TEX_H);
+  ctx.translate(CARD_PAD, CARD_PAD);
 
   const model = extractCardTopTrumpsModel(deckKey, item, p);
   const padX = 14;
@@ -1674,8 +1679,8 @@ function buildDecks(preserveCounts) {
 }
 
 function projectCardCorners(rotX, rotY) {
-  const hw = CARD_W / 2;
-  const hh = CARD_H / 2;
+  const hw = CARD_W / 2 + CARD_PAD;
+  const hh = CARD_H / 2 + CARD_PAD;
   const cosY = Math.cos(rotY);
   const sinY = Math.sin(rotY);
   const cosX = Math.cos(rotX);
@@ -1959,7 +1964,7 @@ function dealDeck(deckKey) {
     const dealOrder = dealOrderByIdx[idx];
     const cardId = `${deckKey}:${item.id || idx}`;
     const accent = resolveCardAccent(deckKey, item, p);
-    const { canvas } = createCanvas(CARD_W, CARD_H);
+    const { canvas } = createCanvas(CARD_TEX_W, CARD_TEX_H);
     drawCardFaceToCanvas(canvas, deckKey, item, p, null);
     const texture = canvasToTexture(canvas);
 
@@ -1972,8 +1977,8 @@ function dealDeck(deckKey) {
     shadowSprite.alpha = p.shadowAlpha;
     container.addChild(shadowSprite);
 
-    const hw = CARD_W / 2;
-    const hh = CARD_H / 2;
+    const hw = CARD_W / 2 + CARD_PAD;
+    const hh = CARD_H / 2 + CARD_PAD;
 
     const cardMesh = new PIXI.PerspectiveMesh({
       texture,
@@ -2848,6 +2853,9 @@ function setRangeProgress(input, ratio) {
 function buildPodcastAudioPlayer(audioURL, eyebrowText, durationHint) {
   const wrap = el('div', 'media-player');
   wrap.dataset.playerKind = 'podcast-audio';
+  wrap.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+  });
 
   const top = el('div', 'player-top');
   top.appendChild(el('span', 'player-eyebrow', eyebrowText));
@@ -2940,7 +2948,8 @@ function buildPodcastAudioPlayer(audioURL, eyebrowText, durationHint) {
   };
   syncVolumeUI();
 
-  playBtn.addEventListener('click', () => {
+  playBtn.addEventListener('click', (ev) => {
+    ev.stopPropagation();
     if (disposed) {
       return;
     }
@@ -3004,7 +3013,8 @@ function buildPodcastAudioPlayer(audioURL, eyebrowText, durationHint) {
     syncVolumeUI();
   });
 
-  muteBtn.addEventListener('click', () => {
+  muteBtn.addEventListener('click', (ev) => {
+    ev.stopPropagation();
     if (audio.muted || audio.volume <= 0.001) {
       audio.muted = false;
       audio.volume = lastNonZeroVol;
@@ -3143,6 +3153,9 @@ function buildBlogSpeechPlayer(speechText) {
   const synth = window.speechSynthesis;
   const wrap = el('div', 'media-player');
   wrap.dataset.playerKind = 'blog-tts';
+  wrap.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+  });
 
   const rates = [1, 1.25, 1.5];
   let rateIdx = 0;
@@ -3313,7 +3326,8 @@ function buildBlogSpeechPlayer(speechText) {
     synth.speak(utter);
   };
 
-  playBtn.addEventListener('click', () => {
+  playBtn.addEventListener('click', (ev) => {
+    ev.stopPropagation();
     if (disposed) {
       return;
     }
@@ -3328,7 +3342,8 @@ function buildBlogSpeechPlayer(speechText) {
     }
   });
 
-  resetBtn.addEventListener('click', () => {
+  resetBtn.addEventListener('click', (ev) => {
+    ev.stopPropagation();
     if (disposed) {
       return;
     }
@@ -3341,7 +3356,8 @@ function buildBlogSpeechPlayer(speechText) {
     setStatus('');
   });
 
-  rateBtn.addEventListener('click', () => {
+  rateBtn.addEventListener('click', (ev) => {
+    ev.stopPropagation();
     rateIdx = (rateIdx + 1) % rates.length;
     rateBtn.textContent = `${rates[rateIdx]}x`;
     if (isPlaying) {
@@ -3376,7 +3392,8 @@ function buildBlogSpeechPlayer(speechText) {
     }
   });
 
-  muteBtn.addEventListener('click', () => {
+  muteBtn.addEventListener('click', (ev) => {
+    ev.stopPropagation();
     if (muted || volume <= 0.001) {
       muted = false;
       volume = lastNonZeroVol;
@@ -3826,7 +3843,13 @@ function captureCardFrontDataURL(rec) {
     return '';
   }
   try {
-    return rec.canvas.toDataURL('image/png');
+    const crop = document.createElement('canvas');
+    crop.width = Math.round(CARD_W * TEX_SCALE);
+    crop.height = Math.round(CARD_H * TEX_SCALE);
+    const padPx = Math.round(CARD_PAD * TEX_SCALE);
+    const ctx = crop.getContext('2d');
+    ctx.drawImage(rec.canvas, padPx, padPx, crop.width, crop.height, 0, 0, crop.width, crop.height);
+    return crop.toDataURL('image/png');
   } catch (_) {
     return '';
   }
