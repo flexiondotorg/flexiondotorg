@@ -44,10 +44,10 @@ const PALETTES = {
     badgeBg: '#181825',
     shadowAlpha: 0.42,
     foilAlpha: 0.13,
-    swirlA: '#11111b',
-    swirlB: '#181828',
-    swirlC: '#231f38',
-    swirlAccent: '#302b4d',
+    swirlA: '#101114',
+    swirlB: '#17191e',
+    swirlC: '#20232a',
+    swirlAccent: '#2a2e37',
   },
   latte: {
     name: 'latte',
@@ -80,10 +80,10 @@ const PALETTES = {
     badgeBg: '#e6e9ef',
     shadowAlpha: 0.22,
     foilAlpha: 0.11,
-    swirlA: '#dce0e8',
-    swirlB: '#d2d7e5',
-    swirlC: '#c9d2e8',
-    swirlAccent: '#d9ccf0',
+    swirlA: '#e4e6ea',
+    swirlB: '#dadde3',
+    swirlC: '#cfd3db',
+    swirlAccent: '#c5cad4',
   },
 };
 
@@ -269,6 +269,11 @@ function hexToRgb01(hex) {
 
 function hexToNumber(hex) {
   return parseInt(String(hex || '#cba6f7').replace('#', ''), 16);
+}
+
+function hexToRgba(hex, alpha) {
+  const n = hexToNumber(hex);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
 }
 
 function seeded(n) {
@@ -845,20 +850,12 @@ function drawCardFaceToCanvas(canvas, deckKey, item, p, artwork) {
   ctx.fill();
   ctx.clip();
 
-  // Top Catppuccin aurora accent band (4px)
-  const topGrad = ctx.createLinearGradient(0, 0, CARD_W, 0);
-  topGrad.addColorStop(0, model.accent);
-  topGrad.addColorStop(0.6, p.blue);
-  topGrad.addColorStop(1, p.teal);
-  ctx.fillStyle = topGrad;
-  ctx.fillRect(0, 0, CARD_W, 4);
-
   // Subtle vertical sheen tint from top
-  const bgTint = ctx.createLinearGradient(0, 4, 0, 124);
+  const bgTint = ctx.createLinearGradient(0, 1, 0, 121);
   bgTint.addColorStop(0, p.name === 'latte' ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.03)');
   bgTint.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = bgTint;
-  ctx.fillRect(0, 4, CARD_W, 120);
+  ctx.fillRect(0, 1, CARD_W, 120);
 
   // Subtle Top Trumps inner hairline frame
   roundedRectPath(ctx, 5.5, 8.5, CARD_W - 11, CARD_H - 14, 10);
@@ -1025,6 +1022,22 @@ function drawCardFaceToCanvas(canvas, deckKey, item, p, artwork) {
   // Outer crisp 1.5px border
   roundedRectPath(ctx, 0.75, 0.75, CARD_W - 1.5, CARD_H - 1.5, CARD_RADIUS);
   ctx.strokeStyle = p.surface1;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Tapered Catppuccin top-edge highlight following CARD_RADIUS corners
+  const topGrad = ctx.createLinearGradient(0.75, 0, CARD_W - 0.75, 0);
+  topGrad.addColorStop(0, hexToRgba(p.mauve, 0));
+  topGrad.addColorStop(0.1, p.mauve);
+  topGrad.addColorStop(0.5, p.blue);
+  topGrad.addColorStop(0.9, p.teal);
+  topGrad.addColorStop(1, hexToRgba(p.teal, 0));
+  ctx.beginPath();
+  ctx.moveTo(0.75, 0.75 + CARD_RADIUS);
+  ctx.arcTo(0.75, 0.75, 0.75 + CARD_RADIUS, 0.75, CARD_RADIUS);
+  ctx.lineTo(CARD_W - 0.75 - CARD_RADIUS, 0.75);
+  ctx.arcTo(CARD_W - 0.75, 0.75, CARD_W - 0.75, 0.75 + CARD_RADIUS, CARD_RADIUS);
+  ctx.strokeStyle = topGrad;
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
@@ -1433,10 +1446,6 @@ function refreshPixiForTheme() {
 
   for (const rec of state.cardRecords) {
     rec.shadowSprite.alpha = p.shadowAlpha;
-    if (rec.hoverOutline) {
-      const corners = rec.isTilted ? projectCardCorners(rec.tiltX, rec.tiltY) : FLAT_CARD_CORNERS;
-      drawCardHoverOutline(rec.hoverOutline, resolveCardAccent(rec.deckKey, rec.item, p), corners);
-    }
     drawCardFaceToCanvas(rec.canvas, rec.deckKey, rec.item, p, null);
     rec.texture.source.update();
     resolveCardArtwork(rec.deckKey, rec.item, p).then((art) => {
@@ -1694,58 +1703,12 @@ function projectCardCorners(rotX, rotY) {
   return out;
 }
 
-function drawCardHoverOutline(graphics, accentHex, corners) {
-  graphics.clear();
-  if (!corners || corners === FLAT_CARD_CORNERS) {
-    graphics.roundRect(-CARD_W / 2 - 1, -CARD_H / 2 - 1, CARD_W + 2, CARD_H + 2, CARD_RADIUS + 1);
-    graphics.stroke({ width: 2.25, color: hexToNumber(accentHex), alpha: 0.88 });
-    return;
-  }
-
-  // Trace the 4 perspective-projected corners with rounded bevels matching CARD_RADIUS
-  const pts = [
-    [corners[0] * 1.008, corners[1] * 1.006],
-    [corners[2] * 1.008, corners[3] * 1.006],
-    [corners[4] * 1.008, corners[5] * 1.006],
-    [corners[6] * 1.008, corners[7] * 1.006],
-  ];
-  const r = CARD_RADIUS + 1;
-  for (let i = 0; i < 4; i += 1) {
-    const prev = pts[(i + 3) % 4];
-    const curr = pts[i];
-    const next = pts[(i + 1) % 4];
-    const dx1 = prev[0] - curr[0];
-    const dy1 = prev[1] - curr[1];
-    const len1 = Math.hypot(dx1, dy1) || 1;
-    const dx2 = next[0] - curr[0];
-    const dy2 = next[1] - curr[1];
-    const len2 = Math.hypot(dx2, dy2) || 1;
-    const off1 = Math.min(r, len1 * 0.3) / len1;
-    const off2 = Math.min(r, len2 * 0.3) / len2;
-    const sx = curr[0] + dx1 * off1;
-    const sy = curr[1] + dy1 * off1;
-    const ex = curr[0] + dx2 * off2;
-    const ey = curr[1] + dy2 * off2;
-    if (i === 0) {
-      graphics.moveTo(sx, sy);
-    } else {
-      graphics.lineTo(sx, sy);
-    }
-    graphics.quadraticCurveTo(curr[0], curr[1], ex, ey);
-  }
-  graphics.closePath();
-  graphics.stroke({ width: 2.25, color: hexToNumber(accentHex), alpha: 0.88 });
-}
-
-function applyCardPerspective(rec, rotX, rotY, accentHex) {
+function applyCardPerspective(rec, rotX, rotY) {
   const isFlat = rotX === 0 && rotY === 0;
   const c = isFlat ? FLAT_CARD_CORNERS : projectCardCorners(rotX, rotY);
   rec.cardMesh.setCorners(c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]);
   rec.foilMeshA.setCorners(c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]);
   rec.foilMeshB.setCorners(c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]);
-  if (isFlat || rec.hoverOutline.alpha > 0.01) {
-    drawCardHoverOutline(rec.hoverOutline, accentHex, c);
-  }
 }
 
 function computeCardSlots(count) {
@@ -1864,13 +1827,12 @@ function recallCurrentCards() {
     rec.recallDur = RECALL_FLIGHT_SEC;
     rec.recallSpin = leanDir * bankDeg * (Math.PI / 180);
     rec.recallArcX = leanDir * (18 + Math.abs(seeded(rec.index + 19)) * 24);
-    rec.hoverOutline.alpha = 0;
     rec.foilMeshA.alpha = 0;
     rec.foilMeshB.alpha = 0;
     rec.tiltX = 0;
     rec.tiltY = 0;
     if (rec.isTilted) {
-      applyCardPerspective(rec, 0, 0, rec.accent);
+      applyCardPerspective(rec, 0, 0);
       rec.isTilted = false;
     }
     rec.container.zIndex = 140 + (launched.length - queued);
@@ -2062,11 +2024,6 @@ function dealDeck(deckKey) {
     foilMeshB.blendMode = 'screen';
     container.addChild(foilMeshB);
 
-    const hoverOutline = new PIXI.Graphics();
-    drawCardHoverOutline(hoverOutline, accent, FLAT_CARD_CORNERS);
-    hoverOutline.alpha = 0;
-    container.addChild(hoverOutline);
-
     const rec = {
       id: cardId,
       deckKey,
@@ -2080,7 +2037,6 @@ function dealDeck(deckKey) {
       cardMesh,
       foilMeshA,
       foilMeshB,
-      hoverOutline,
       btn: null,
       destroyed: false,
 
@@ -2552,7 +2508,7 @@ function onTick(ticker) {
       rec.tiltX = 0;
       rec.tiltY = 0;
       if (rec.isTilted) {
-        applyCardPerspective(rec, 0, 0, resolveCardAccent(rec.deckKey, rec.item, p));
+        applyCardPerspective(rec, 0, 0);
         rec.isTilted = false;
       }
       rec.container.visible = !rec.pickedUp;
@@ -2560,7 +2516,6 @@ function onTick(ticker) {
       rec.container.rotation = rec.rot;
       rec.container.scale.set(rec.scaleX, rec.scaleY);
       rec.container.zIndex = isHovered ? 200 : 20 + i;
-      rec.hoverOutline.alpha = isHovered ? 1 : 0;
       rec.foilMeshA.alpha = 0;
       rec.foilMeshB.alpha = 0;
       continue;
@@ -2658,23 +2613,19 @@ function onTick(ticker) {
     rec.container.scale.set(rec.scaleX, rec.scaleY);
     rec.container.zIndex = isHovered ? 200 : (rec.dealt ? 20 + i : 120 + (rec.dealOrder || i));
 
-    // Dynamic shadow offset & hover glow
+    // Dynamic shadow offset
     const targetShadowX = isHovered ? -nx * 10 : 0;
     const targetShadowY = isHovered ? 18 - ny * 6 : 10;
     rec.shadowSprite.x += (targetShadowX - rec.shadowSprite.x) * lerp;
     rec.shadowSprite.y += (targetShadowY - rec.shadowSprite.y) * lerp;
 
-    const targetOutline = isHovered ? 1 : 0;
-    rec.hoverOutline.alpha += (targetOutline - rec.hoverOutline.alpha) * lerp;
-
-    const cardAccent = resolveCardAccent(rec.deckKey, rec.item, p);
     if (Math.abs(rec.tiltX) > 0.0004 || Math.abs(rec.tiltY) > 0.0004) {
-      applyCardPerspective(rec, rec.tiltX, rec.tiltY, cardAccent);
+      applyCardPerspective(rec, rec.tiltX, rec.tiltY);
       rec.isTilted = true;
     } else if (rec.isTilted) {
       rec.tiltX = 0;
       rec.tiltY = 0;
-      applyCardPerspective(rec, 0, 0, cardAccent);
+      applyCardPerspective(rec, 0, 0);
       rec.isTilted = false;
     }
 

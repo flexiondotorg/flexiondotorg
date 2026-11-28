@@ -750,7 +750,7 @@ button {
   --card-accent-text: var(--accent-text);
   --card-btn-bg: var(--btn-active-bg);
   --card-btn-fg: var(--btn-active-fg);
-  --card-top-bar: linear-gradient(90deg, var(--pink), var(--mauve), var(--blue), var(--teal));
+  --card-top-bar: linear-gradient(90deg, transparent 0%, var(--mauve) 10%, var(--blue) 50%, var(--teal) 90%, transparent 100%);
   transform: rotateY(180deg);
   display: flex;
   flex-direction: column;
@@ -763,10 +763,6 @@ button {
 }
 
 /* Per-card brand accent tokens on Links and Media back faces (Mocha dark) */
-.flip-face-back[data-card-accent] {
-  --card-top-bar: linear-gradient(90deg, var(--card-icon) 0%, var(--card-icon) 64%, var(--blue) 100%);
-}
-
 .flip-face-back[data-card-accent="mauve"] { --card-icon: var(--mauve); --card-accent-text: var(--mauve); --card-btn-bg: var(--mauve); --card-btn-fg: #11111b; }
 .flip-face-back[data-card-accent="lavender"] { --card-icon: var(--lavender); --card-accent-text: var(--lavender); --card-btn-bg: var(--lavender); --card-btn-fg: #11111b; }
 .flip-face-back[data-card-accent="blue"] { --card-icon: var(--blue); --card-accent-text: var(--blue); --card-btn-bg: var(--blue); --card-btn-fg: #11111b; }
@@ -804,7 +800,7 @@ button {
   --card-accent-text: #feb81e;
   --card-btn-bg: #feb81e;
   --card-btn-fg: #141414;
-  --card-top-bar: linear-gradient(90deg, #feb81e 0%, #f59e0b 100%);
+  --card-top-bar: linear-gradient(90deg, transparent 0%, #feb81e 10%, #f59e0b 90%, transparent 100%);
 }
 
 :root[data-theme="latte"] .flip-face-back[data-card-brand="linux-matters"] {
@@ -820,7 +816,7 @@ button {
   --card-accent-text: #946000;
   --card-btn-bg: #feb81e;
   --card-btn-fg: #141414;
-  --card-top-bar: linear-gradient(90deg, #feb81e 0%, #d98200 100%);
+  --card-top-bar: linear-gradient(90deg, transparent 0%, #feb81e 10%, #d98200 90%, transparent 100%);
 }
 
 .flip-face-back:focus {
@@ -831,7 +827,7 @@ button {
   content: "";
   display: block;
   flex: none;
-  height: 4px;
+  height: 1px;
   width: 100%;
   background: var(--card-top-bar);
 }
