@@ -178,7 +178,7 @@ site:
       accent: "mauve"
     - title: "Linux Matters"
       slug: "linux-matters"
-      category: "Sites"
+      category: "Podcast"
       description: "Fortnightly podcast about Linux, open-source software, and the community around it."
       url: "https://linuxmatters.sh"
       icon: "podcast"
