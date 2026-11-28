@@ -1389,31 +1389,14 @@ function drawScrabbleDockCanvas(canvas, deck, isHighlighted, withTiles, w, h, p)
   ctx.stroke();
   ctx.globalAlpha = 1;
 
-  // Footer label + compact status pill beneath the miniature board
+  // Footer label beneath the miniature board
   const footerTop = gy + gridSize + 4;
   const footerH = h - footerTop - 4;
-  ctx.font = `700 ${w < 84 ? 11 : 13}px ${FONT_SANS}`;
+  ctx.font = `700 ${w < 84 ? 11.5 : 13.5}px ${FONT_SANS}`;
   ctx.fillStyle = isHighlighted ? p.text : p.subtext;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(deck.label, w / 2, footerTop + footerH * 0.34);
-
-  const badgeStr = withTiles ? 'board' : 'dealt';
-  ctx.font = `600 ${w < 84 ? 8 : 9.5}px ${FONT_MONO}`;
-  const pillW = Math.min(w - 16, ctx.measureText(badgeStr).width + 12);
-  const pillH = w < 84 ? 14 : 16;
-  const pillX = w / 2 - pillW / 2;
-  const pillY = footerTop + footerH * 0.76 - pillH / 2;
-  roundedRectPath(ctx, pillX, pillY, pillW, pillH, pillH / 2);
-  ctx.fillStyle = isHighlighted && withTiles ? acc : (isLatte ? 'rgba(239, 241, 245, 0.85)' : 'rgba(24, 24, 37, 0.82)');
-  ctx.fill();
-  ctx.strokeStyle = isHighlighted ? acc : p.surface1;
-  ctx.globalAlpha = isHighlighted ? 0.72 : 0.55;
-  ctx.lineWidth = 1;
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = isHighlighted && withTiles ? (isLatte ? '#eff1f5' : '#11111b') : (isHighlighted ? acc : p.muted);
-  ctx.fillText(badgeStr, w / 2, pillY + pillH / 2 + 0.5);
+  ctx.fillText(deck.label, w / 2, footerTop + footerH * 0.52);
 
   ctx.restore();
 
@@ -3516,7 +3499,7 @@ function onTick(ticker) {
         ? Math.max(-1, Math.min(1, (pointerX - tile.homeX) / hitHalf))
         : 0;
 
-      const bobY = isHovered ? -7 : Math.sin(t * tile.freqY + tile.phaseY) * 3.2;
+      const bobY = isHovered ? -7 : Math.sin(t * tile.freqY + tile.phaseY) * 2.0;
       const targetX = tile.homeX;
       const targetY = tile.homeY + bobY;
       const swayRot = Math.sin(t * tile.freqRot + tile.phaseRot) * (1.5 * (Math.PI / 180));
