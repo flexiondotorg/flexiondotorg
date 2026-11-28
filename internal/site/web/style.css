@@ -22,6 +22,8 @@
   --peach: #fab387;
   --red: #f38ba8;
   --pink: #f5c2e7;
+  --rosewater: #f5e0dc;
+  --flamingo: #f2cdcd;
 
   /* WCAG AA >= 4.5:1 semantic accent text tokens on --base and --mantle */
   --accent-text: #cba6f7;
@@ -31,7 +33,6 @@
   --btn-active-fg: #11111b;
 
   --header-scrim: rgba(17, 17, 27, 0.72);
-  --intro-scrim: rgba(17, 17, 27, 0.34);
   --footer-scrim: rgba(17, 17, 27, 0.56);
   --switch-bg: rgba(24, 24, 37, 0.88);
   --backdrop-bg: rgba(17, 17, 27, 0.78);
@@ -67,6 +68,8 @@
   --peach: #fe640b;
   --red: #d20f39;
   --pink: #ea76cb;
+  --rosewater: #dc8a78;
+  --flamingo: #dd7878;
 
   /* WCAG AA >= 4.5:1 semantic accent text tokens on --base (#eff1f5) */
   --accent-text: #8839ef;
@@ -76,7 +79,6 @@
   --btn-active-fg: #eff1f5;
 
   --header-scrim: rgba(220, 224, 232, 0.78);
-  --intro-scrim: rgba(239, 241, 245, 0.48);
   --footer-scrim: rgba(220, 224, 232, 0.68);
   --switch-bg: rgba(230, 233, 239, 0.92);
   --backdrop-bg: rgba(76, 79, 105, 0.48);
@@ -388,88 +390,6 @@ button {
   height: 16px;
 }
 
-/* Balanced two-column editorial intro bio with centred fading Catppuccin aurora divider */
-.intro-bio {
-  width: min(1320px, 100%);
-  margin: 0 auto;
-  padding: 16px 24px 12px;
-  pointer-events: none;
-}
-
-.intro-bio-inner {
-  position: relative;
-  max-width: 1080px;
-  margin: 0 auto;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: 10px 48px;
-  text-align: left;
-  pointer-events: auto;
-}
-
-.intro-bio-inner::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 2px;
-  bottom: 2px;
-  width: 2px;
-  transform: translateX(-50%);
-  border-radius: var(--radius-pill);
-  background: linear-gradient(
-    180deg,
-    transparent 0%,
-    var(--mauve) 18%,
-    var(--blue) 52%,
-    var(--teal) 82%,
-    transparent 100%
-  );
-  opacity: 0.82;
-}
-
-.intro-bio-inner:has(p:only-child) {
-  max-width: 72ch;
-  grid-template-columns: 1fr;
-  padding: 2px 0 2px 18px;
-}
-
-.intro-bio-inner:has(p:only-child)::before {
-  left: 0;
-  transform: none;
-  width: 3px;
-  background: linear-gradient(180deg, var(--mauve) 0%, var(--blue) 52%, var(--teal) 100%);
-}
-
-.intro-bio p {
-  margin: 0;
-  font-size: 0.94rem;
-  line-height: 1.56;
-  color: var(--subtext);
-}
-
-.intro-bio p:first-child {
-  font-size: 0.96rem;
-  font-weight: 500;
-  line-height: 1.56;
-  letter-spacing: -0.005em;
-  color: var(--text);
-}
-
-.intro-bio a {
-  color: var(--link-text);
-  font-weight: 600;
-  text-decoration: none;
-  border-bottom: 1px solid color-mix(in srgb, var(--link-text) 42%, transparent);
-  padding-bottom: 1px;
-  transition: color 140ms ease, border-color 140ms ease;
-}
-
-.intro-bio a:hover {
-  color: var(--accent-text);
-  border-bottom-color: var(--accent-text);
-}
-
 /* Open tabletop scroll spacer + aligned keyboard/pointer button layer */
 .tabletop-main {
   position: relative;
@@ -777,6 +697,7 @@ button {
 .flip-face-back[data-card-accent="peach"] { --card-icon: var(--peach); --card-accent-text: var(--peach); --card-btn-bg: var(--peach); --card-btn-fg: #11111b; }
 .flip-face-back[data-card-accent="red"] { --card-icon: var(--red); --card-accent-text: var(--red); --card-btn-bg: var(--red); --card-btn-fg: #11111b; }
 .flip-face-back[data-card-accent="pink"] { --card-icon: var(--pink); --card-accent-text: var(--pink); --card-btn-bg: var(--pink); --card-btn-fg: #11111b; }
+.flip-face-back[data-card-accent="rosewater"] { --card-icon: var(--rosewater); --card-accent-text: var(--rosewater); --card-btn-bg: var(--rosewater); --card-btn-fg: #11111b; }
 
 /* WCAG AA >= 4.5:1 brand accent tokens in Catppuccin Latte (light) */
 :root[data-theme="latte"] .flip-face-back[data-card-accent="mauve"] { --card-icon: #8839ef; --card-accent-text: #8839ef; --card-btn-bg: #8839ef; --card-btn-fg: #eff1f5; }
@@ -789,6 +710,7 @@ button {
 :root[data-theme="latte"] .flip-face-back[data-card-accent="peach"] { --card-icon: #fe640b; --card-accent-text: #b84400; --card-btn-bg: #c44900; --card-btn-fg: #eff1f5; }
 :root[data-theme="latte"] .flip-face-back[data-card-accent="red"] { --card-icon: #d20f39; --card-accent-text: #c40e35; --card-btn-bg: #d20f39; --card-btn-fg: #eff1f5; }
 :root[data-theme="latte"] .flip-face-back[data-card-accent="pink"] { --card-icon: #ea76cb; --card-accent-text: #a82482; --card-btn-bg: #a82482; --card-btn-fg: #eff1f5; }
+:root[data-theme="latte"] .flip-face-back[data-card-accent="rosewater"] { --card-icon: #dc8a78; --card-accent-text: #9e4532; --card-btn-bg: #9e4532; --card-btn-fg: #eff1f5; }
 
 /* Dedicated Linux Matters charcoal (#141414) + amber-gold (#feb81e) branding */
 .flip-face-back[data-card-brand="linux-matters"] {
@@ -1701,40 +1623,7 @@ a.detail-stat.is-fresh:hover {
   }
 }
 
-@media (max-width: 760px) {
-  .intro-bio-inner {
-    grid-template-columns: 1fr;
-    gap: 8px;
-    padding: 2px 0 2px 16px;
-  }
-
-  .intro-bio-inner::before {
-    left: 0;
-    top: 4px;
-    bottom: 4px;
-    width: 3px;
-    transform: none;
-    background: linear-gradient(180deg, var(--mauve) 0%, var(--blue) 52%, var(--teal) 100%);
-  }
-}
-
 @media (max-width: 640px) {
-  .intro-bio {
-    padding: 12px 14px 10px;
-  }
-
-  .intro-bio-inner {
-    padding: 2px 0 2px 14px;
-  }
-
-  .intro-bio p {
-    font-size: 0.84rem;
-  }
-
-  .intro-bio p:first-child {
-    font-size: 0.92rem;
-  }
-
   .modal-backdrop {
     padding: 12px;
   }
@@ -1770,6 +1659,10 @@ a.detail-stat.is-fresh:hover {
 
   .header-controls {
     gap: 8px;
+  }
+
+  .site-nav {
+    flex-wrap: wrap;
   }
 
   .site-nav-link {

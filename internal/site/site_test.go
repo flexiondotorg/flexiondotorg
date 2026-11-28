@@ -21,7 +21,7 @@ func TestBrandIconSVG(t *testing.T) {
 	for _, key := range []string{
 		"mastodon", "bluesky", "linkedin", "discord", "matrix",
 		"twitch", "youtube", "steam", "itchio", "apple-podcasts",
-		"spotify", "rss", "github", "podcast", "blog", "globe", "heart",
+		"spotify", "rss", "github", "podcast", "blog", "globe", "heart", "user",
 	} {
 		out := BrandIconSVG(key)
 		if !strings.Contains(out, `viewBox="0 0 24 24"`) {
@@ -123,11 +123,11 @@ feeds:
     url: "https://wimpysworld.com/posts/rss.xml"
     site_url: "https://wimpysworld.com"
 site:
-  title: "Wimpy's World"
+  title: "Martin Wimpress"
   description: "Linux enthusiast. Nix wrangler."
   domain: "wimpys.world"
   url: "https://wimpys.world"
-  default_deck: "projects"
+  default_deck: "about"
   links:
     - title: "Wimpy's World Discord"
       slug: "discord"
@@ -340,8 +340,8 @@ site:
 		t.Fatalf("Build failed: %v", err)
 	}
 
-	if data.DefaultDeck != "projects" || data.DefaultSort != "stars" {
-		t.Fatalf("defaults = (%q, %q), want (projects, stars)", data.DefaultDeck, data.DefaultSort)
+	if data.DefaultDeck != "about" || data.DefaultSort != "stars" {
+		t.Fatalf("defaults = (%q, %q), want (about, stars)", data.DefaultDeck, data.DefaultSort)
 	}
 	if len(data.Profile.Bio) != 2 || len(data.Profile.Bio[0].Segments) < 3 {
 		t.Fatalf("unexpected parsed bio: %+v", data.Profile.Bio)
@@ -502,7 +502,7 @@ site:
 	if err := json.Unmarshal([]byte(rest[:end]), &roundTrip); err != nil {
 		t.Fatalf("unmarshal embedded #site-data JSON failed: %v", err)
 	}
-	if len(roundTrip.Projects) != 2 || roundTrip.Profile.Title != "Wimpy's World" {
+	if len(roundTrip.Projects) != 2 || roundTrip.Profile.Title != "Martin Wimpress" {
 		t.Fatalf("unexpected round-tripped SiteData: %+v", roundTrip.Profile)
 	}
 	if !strings.Contains(indexHTML, `<script type="module" src="./app.js"></script>`) {
@@ -514,7 +514,6 @@ site:
 		"btn-theme-light",
 		"btn-theme-dark",
 		"pixi-root",
-		"intro-bio",
 		"scroll-spacer",
 		"site-footer",
 		"card-modal",
@@ -528,11 +527,16 @@ site:
 			t.Errorf("index.html missing expected element id %q", wantID)
 		}
 	}
+	if strings.Contains(indexHTML, `id="intro-bio"`) {
+		t.Errorf("index.html should not contain removed #intro-bio block")
+	}
 	for _, wantHeader := range []string{
 		`class="header-inner"`,
 		`<a class="brand-block" href="./">`,
+		`<h1 class="site-title">Martin Wimpress</h1>`,
 		`aria-label="Site sections"`,
-		`href="#projects" data-deck-nav="projects" aria-current="page"`,
+		`href="#about" data-deck-nav="about" aria-current="page"`,
+		`href="#projects" data-deck-nav="projects"`,
 		`href="#links" data-deck-nav="links"`,
 		`href="#media" data-deck-nav="media"`,
 		`href="#blog" data-deck-nav="blog"`,
@@ -542,9 +546,6 @@ site:
 		if !strings.Contains(indexHTML, wantHeader) {
 			t.Errorf("index.html header missing expected markup %q", wantHeader)
 		}
-	}
-	if strings.Index(indexHTML, `id="intro-bio"`) > strings.Index(indexHTML, `id="scroll-spacer"`) {
-		t.Errorf("index.html should place #intro-bio above #scroll-spacer")
 	}
 	for _, wantText := range []string{
 		`© 2026 <a href="https://github.com/flexiondotorg"`,
@@ -590,7 +591,11 @@ site:
 	}
 	for _, wantJS := range []string{
 		"maxAnisotropy: 4",
+		"key: 'about'",
 		"key: 'blog'",
+		"CLICK THE DECKS TO ACCESS",
+		"MY PROJECTS, GAMES",
+		"SCRABBLE_POINTS",
 		"Read full post",
 		"youtube-nocookie.com/embed/",
 		"Watch on YouTube",
@@ -611,6 +616,7 @@ site:
 		"background-clip: padding-box;",
 		"outline: 1px solid transparent;",
 		"drop-shadow(0 0 1px var(--card-top-glow))",
+		`data-card-accent="rosewater"`,
 	} {
 		if !strings.Contains(styleCSS, wantCSS) {
 			t.Errorf("style.css missing expected snippet %q", wantCSS)

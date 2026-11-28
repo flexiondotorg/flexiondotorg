@@ -334,8 +334,8 @@ github:
 	if minimal.Discord.ShieldsBaseURL != defaultDiscordShields {
 		t.Errorf("Discord.ShieldsBaseURL = %q, want %q", minimal.Discord.ShieldsBaseURL, defaultDiscordShields)
 	}
-	if minimal.Site.DefaultDeck != SiteDeckProjects {
-		t.Errorf("Site.DefaultDeck = %q, want %q", minimal.Site.DefaultDeck, SiteDeckProjects)
+	if minimal.Site.DefaultDeck != SiteDeckAbout {
+		t.Errorf("Site.DefaultDeck = %q, want %q", minimal.Site.DefaultDeck, SiteDeckAbout)
 	}
 
 	// Legacy single-theme preset parses identically for dark and light.
@@ -556,6 +556,9 @@ site:
 		t.Errorf("unexpected site config: %+v", cfg.Site)
 	}
 
+	if parsed, err := Parse([]byte("site:\n  default_deck: \" ABOUT \"\n")); err != nil || parsed.Site.DefaultDeck != SiteDeckAbout {
+		t.Errorf("Parse site.default_deck=ABOUT failed: cfg=%+v err=%v", parsed, err)
+	}
 	if parsed, err := Parse([]byte("site:\n  default_deck: \" BLOG \"\n")); err != nil || parsed.Site.DefaultDeck != SiteDeckBlog {
 		t.Errorf("Parse site.default_deck=BLOG failed: cfg=%+v err=%v", parsed, err)
 	}
@@ -809,10 +812,13 @@ func TestLoadRepositoryVitrineYAML(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load repository vitrine.yaml failed: %v", err)
 	}
-	if cfg.Site.Domain != "wimpys.world" || cfg.Site.DefaultDeck != SiteDeckProjects {
+	if cfg.Site.Title != "Martin Wimpress" || cfg.Site.Domain != "wimpys.world" || cfg.Site.DefaultDeck != SiteDeckAbout {
 		t.Fatalf("unexpected repository site config: %+v", cfg.Site)
 	}
-	if len(cfg.Site.Links) != 13 {
-		t.Fatalf("len(Site.Links) = %d, want 13", len(cfg.Site.Links))
+	if len(cfg.Site.Links) != 14 {
+		t.Fatalf("len(Site.Links) = %d, want 14", len(cfg.Site.Links))
+	}
+	if cfg.Site.Links[0].Title != "Bio" || cfg.Site.Links[0].Category != "About" || cfg.Site.Links[0].Icon != "user" {
+		t.Fatalf("unexpected Bio card in repository vitrine.yaml: %+v", cfg.Site.Links[0])
 	}
 }

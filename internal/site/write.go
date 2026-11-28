@@ -118,7 +118,7 @@ func renderIndexHTML(data *SiteData) ([]byte, error) {
 
 	title := strings.TrimSpace(data.Profile.Title)
 	if title == "" {
-		title = "Wimpy's World"
+		title = "Martin Wimpress"
 	}
 	desc := strings.TrimSpace(data.Profile.Subtitle)
 	if desc == "" {

@@ -135,12 +135,24 @@ output:
   asset_base_url: "assets/generated"
 
 site:
-  title: "Wimpy's World"
+  title: "Martin Wimpress"
   description: "Linux enthusiast. Nix wrangler. Podcaster. Occasional developer."
   domain: "wimpys.world"
   url: "https://wimpys.world"
-  default_deck: "projects"
+  default_deck: "about"
   links:
+    - title: "Bio"
+      slug: "bio"
+      category: "About"
+      description: "Long-time Linux user, open-source developer, former Ubuntu MATE lead, Chainguardian, hobbyist game developer at Oval Tutu, and co-presenter of the Linux Matters podcast."
+      url: "https://github.com/flexiondotorg"
+      icon: "user"
+      accent: "rosewater"
+      stats:
+        - label: "ROLE"
+          value: "Chainguardian"
+        - label: "PODCAST"
+          value: "Linux Matters"
     - title: "Mastodon"
       slug: "mastodon"
       category: "Social"

@@ -1,11 +1,50 @@
 import * as PIXI from './vendor/pixi.min.mjs';
 
 const DECKS = [
+  { key: 'about', label: 'About', accent: 'rosewater', isScrabble: true },
   { key: 'projects', label: 'Projects', accent: 'mauve' },
   { key: 'links', label: 'Links', accent: 'blue' },
   { key: 'media', label: 'Media', accent: 'teal' },
   { key: 'blog', label: 'Blog', accent: 'peach' },
 ];
+
+const ABOUT_LINES = [
+  'WELCOME',
+  'CLICK THE DECKS TO ACCESS',
+  'MY PROJECTS, GAMES',
+  'AND MEDIA',
+];
+const ABOUT_SR_TEXT = 'Welcome. Click the decks to access my projects, games and media.';
+
+const SCRABBLE_POINTS = {
+  A: 1, B: 3, C: 3, D: 2, E: 1, F: 4, G: 2, H: 4, I: 1,
+  J: 8, K: 5, L: 1, M: 3, N: 1, O: 1, P: 3, Q: 10, R: 1,
+  S: 1, T: 1, U: 1, V: 4, W: 4, X: 8, Y: 4, Z: 10,
+};
+
+const ABOUT_TILE_SPECS = (() => {
+  const out = [];
+  for (let lineIdx = 0; lineIdx < ABOUT_LINES.length; lineIdx += 1) {
+    const line = ABOUT_LINES[lineIdx];
+    for (let charIdx = 0; charIdx < line.length; charIdx += 1) {
+      const ch = line[charIdx];
+      if (ch === ' ') {
+        continue;
+      }
+      out.push({ ch, lineIdx, charIdx });
+    }
+  }
+  return out;
+})();
+
+// Canonical Scrabble tile texture geometry (logical px, baked at 2x with 2px bleed).
+const SCRABBLE_TEX_BASE = 64;
+const SCRABBLE_TILE_PAD = 2;
+const SCRABBLE_TEX_SIZE = SCRABBLE_TEX_BASE + SCRABBLE_TILE_PAD * 2;
+const SCRABBLE_TILE_RADIUS = 9;
+const SCRABBLE_DEAL_STAGGER_SEC = 0.014;
+const SCRABBLE_RECALL_STAGGER_SEC = 0.005;
+const SCRABBLE_RECALL_FLIGHT_SEC = 0.27;
 
 // Portrait 5:7 Top Trumps playing-card geometry (logical px, baked at 2x).
 const CARD_W = 224;
@@ -39,6 +78,8 @@ const PALETTES = {
     peach: '#fab387',
     red: '#f38ba8',
     pink: '#f5c2e7',
+    rosewater: '#f5e0dc',
+    flamingo: '#f2cdcd',
     linkText: '#89b4fa',
     freshText: '#a6e3a1',
     freshBg: 'rgba(166, 227, 161, 0.14)',
@@ -75,6 +116,8 @@ const PALETTES = {
     peach: '#fe640b',
     red: '#d20f39',
     pink: '#ea76cb',
+    rosewater: '#dc8a78',
+    flamingo: '#dd7878',
     linkText: '#1752c8',
     freshText: '#2a6f1d',
     freshBg: 'rgba(64, 160, 43, 0.14)',
@@ -202,7 +245,7 @@ const state = {
   data: null,
   themeMode: document.documentElement.dataset.themeMode || 'system',
   theme: document.documentElement.dataset.theme === 'latte' ? 'latte' : 'mocha',
-  activeDeck: 'projects',
+  activeDeck: 'about',
   modalOpen: false,
   modalPhase: 'closed', // 'closed' | 'flippingIn' | 'open' | 'flippingOut'
   modalAnimRaf: 0,
@@ -221,6 +264,7 @@ const state = {
   cardsLayer: null,
   particlesLayer: null,
   shadowTex: null,
+  tileShadowTex: null,
   deckShadowTex: null,
   deckSliceTex: null,
   foilTexA: null,
@@ -231,6 +275,9 @@ const state = {
   deckRecords: [],
   cardRecords: [],
   recallingCards: [],
+  scrabbleTiles: [],
+  recallingScrabbleTiles: [],
+  scrabbleTexCache: new Map(),
   pendingDeck: null,
   chainDelay: 0,
   particles: [],
@@ -247,9 +294,10 @@ const state = {
     viewportH: window.innerHeight,
     deckW: 104,
     deckH: 146,
-    deckGap: 28,
+    deckGap: 24,
     cardScale: 1,
     cols: 4,
+    tileSize: 44,
   },
   resizeTimer: 0,
 };
@@ -361,6 +409,9 @@ function linkEl(href, className, text) {
 }
 
 function deckItems(deckKey) {
+  if (deckKey === 'about') {
+    return ABOUT_TILE_SPECS;
+  }
   if (!state.data) {
     return [];
   }
@@ -1084,6 +1135,301 @@ function drawCardFaceToCanvas(canvas, deckKey, item, p, artwork) {
 }
 
 // ---------------------------------------------------------------------------
+// Scrabble tile texture cache & miniature Catppuccin Scrabble board painter
+// ---------------------------------------------------------------------------
+
+const MINI_BOARD_BONUSES = {
+  '0,0': 'tw', '6,0': 'tw', '0,6': 'tw', '6,6': 'tw',
+  '1,1': 'dw', '5,1': 'dw', '1,5': 'dw', '5,5': 'dw',
+  '3,0': 'tl', '0,3': 'tl', '6,3': 'tl', '3,6': 'tl',
+  '2,2': 'dl', '4,2': 'dl', '2,4': 'dl', '4,4': 'dl',
+  '3,3': 'star',
+};
+
+const MINI_BOARD_TILES = [
+  { col: 1, row: 3, ch: 'A' },
+  { col: 2, row: 3, ch: 'B' },
+  { col: 3, row: 3, ch: 'O' },
+  { col: 4, row: 3, ch: 'U' },
+  { col: 5, row: 3, ch: 'T' },
+  { col: 3, row: 2, ch: 'H' },
+  { col: 3, row: 4, ch: 'M' },
+  { col: 3, row: 5, ch: 'E' },
+];
+
+function buildScrabbleTileTexture(ch, p) {
+  const { canvas, ctx } = createCanvas(SCRABBLE_TEX_SIZE, SCRABBLE_TEX_SIZE);
+  const s = SCRABBLE_TEX_BASE;
+  const r = SCRABBLE_TILE_RADIUS;
+  const bevelH = 6;
+  const faceH = s - bevelH;
+
+  ctx.save();
+  ctx.translate(SCRABBLE_TILE_PAD, SCRABBLE_TILE_PAD);
+
+  // Warm Peach / Flamingo 3D bottom bevel body
+  roundedRectPath(ctx, 0.5, 0.5, s - 1, s - 1, r);
+  const bevelGrad = ctx.createLinearGradient(0, faceH - 6, 0, s);
+  bevelGrad.addColorStop(0, '#f2cdcd');
+  bevelGrad.addColorStop(0.58, '#fab387');
+  bevelGrad.addColorStop(1, '#e69b72');
+  ctx.fillStyle = bevelGrad;
+  ctx.fill();
+
+  // Catppuccin Rosewater top face
+  ctx.save();
+  roundedRectPath(ctx, 0.5, 0.5, s - 1, faceH, r);
+  const faceGrad = ctx.createLinearGradient(0, 0, 0, faceH);
+  faceGrad.addColorStop(0, '#faf0ed');
+  faceGrad.addColorStop(0.28, '#f5e0dc');
+  faceGrad.addColorStop(1, '#ecd0ca');
+  ctx.fillStyle = faceGrad;
+  ctx.fill();
+  ctx.clip();
+
+  // Subtle horizontal woodgrain lines
+  ctx.strokeStyle = 'rgba(130, 82, 68, 0.045)';
+  ctx.lineWidth = 1;
+  for (let y = 7; y < faceH; y += 7) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(s, y + 0.5);
+    ctx.stroke();
+  }
+
+  // Crisp top sheen & warm bottom face lip
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.68)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(r, 1.5);
+  ctx.lineTo(s - r, 1.5);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(250, 179, 135, 0.52)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(r * 0.7, faceH - 0.5);
+  ctx.lineTo(s - r * 0.7, faceH - 0.5);
+  ctx.stroke();
+  ctx.restore();
+
+  // Subtle outer tile edge for contrast on both Mocha and Latte
+  roundedRectPath(ctx, 0.5, 0.5, s - 1, s - 1, r);
+  ctx.strokeStyle = p.name === 'latte' ? 'rgba(76, 79, 105, 0.24)' : 'rgba(242, 205, 205, 0.42)';
+  ctx.lineWidth = 1.1;
+  ctx.stroke();
+
+  // Bold uppercase Work Sans letter in Crust (#1e1e2e)
+  const upper = String(ch).toUpperCase();
+  const pts = Object.prototype.hasOwnProperty.call(SCRABBLE_POINTS, upper) ? SCRABBLE_POINTS[upper] : null;
+  ctx.fillStyle = '#1e1e2e';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  if (pts !== null) {
+    ctx.font = `700 33px ${FONT_SANS}`;
+    ctx.fillText(upper, s * 0.47, faceH * 0.51);
+
+    ctx.font = `700 ${pts >= 10 ? 11 : 12.5}px ${FONT_MONO}`;
+    ctx.fillStyle = 'rgba(30, 30, 46, 0.84)';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(String(pts), s - 6.5, faceH - 5.5);
+  } else {
+    ctx.font = `700 34px ${FONT_SANS}`;
+    ctx.fillText(upper, s * 0.5, faceH * 0.52);
+  }
+
+  ctx.restore();
+  return canvasToTexture(canvas);
+}
+
+function getScrabbleTileTexture(ch, p) {
+  const upper = String(ch).toUpperCase();
+  const key = `${p.name}:${upper}`;
+  if (state.scrabbleTexCache.has(key)) {
+    return state.scrabbleTexCache.get(key);
+  }
+  const tex = buildScrabbleTileTexture(upper, p);
+  state.scrabbleTexCache.set(key, tex);
+  return tex;
+}
+
+function drawScrabbleDockCanvas(canvas, deck, isHighlighted, withTiles, w, h, p) {
+  const ctx = canvas.getContext('2d');
+  ctx.save();
+  ctx.setTransform(TEX_SCALE, 0, 0, TEX_SCALE, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const acc = accentColor(p, deck.accent);
+  const radius = 11;
+  const isLatte = p.name === 'latte';
+  const boardSurface = isLatte ? '#e6e9ef' : '#1e1e2e';
+
+  // Outer card-footprint miniature Scrabble board casing
+  ctx.save();
+  roundedRectPath(ctx, 1, 1, w - 2, h - 2, radius);
+  if (withTiles) {
+    ctx.fillStyle = boardSurface;
+  } else {
+    ctx.fillStyle = isLatte ? 'rgba(230, 233, 239, 0.68)' : 'rgba(30, 30, 46, 0.72)';
+  }
+  ctx.fill();
+  ctx.clip();
+
+  // Top Catppuccin aurora bar matching neighbouring decks
+  const topGrad = ctx.createLinearGradient(0, 0, w, 0);
+  topGrad.addColorStop(0, acc);
+  topGrad.addColorStop(0.55, p.peach);
+  topGrad.addColorStop(1, p.teal);
+  ctx.fillStyle = topGrad;
+  ctx.globalAlpha = withTiles ? 1 : 0.72;
+  ctx.fillRect(0, 0, w, isHighlighted ? 4 : 3);
+  ctx.globalAlpha = 1;
+
+  // 7x7 miniature Scrabble board grid
+  const padX = w < 74 ? 5 : 8;
+  const gridSize = Math.min(w - padX * 2, Math.floor(h * 0.62));
+  const cell = gridSize / 7;
+  const gx = (w - gridSize) / 2;
+  const gy = w < 74 ? 9 : 12;
+
+  roundedRectPath(ctx, gx - 1.5, gy - 1.5, gridSize + 3, gridSize + 3, 4);
+  ctx.fillStyle = isLatte ? '#dce0e8' : '#181825';
+  ctx.fill();
+
+  const bonusFill = {
+    tw: isLatte ? 'rgba(210, 15, 57, 0.22)' : 'rgba(243, 139, 168, 0.28)',
+    dw: isLatte ? 'rgba(254, 100, 11, 0.20)' : 'rgba(250, 179, 135, 0.26)',
+    tl: isLatte ? 'rgba(30, 102, 245, 0.20)' : 'rgba(137, 180, 250, 0.26)',
+    dl: isLatte ? 'rgba(23, 146, 153, 0.20)' : 'rgba(148, 226, 213, 0.25)',
+    star: isLatte ? 'rgba(220, 138, 120, 0.30)' : 'rgba(245, 224, 220, 0.24)',
+  };
+
+  for (let row = 0; row < 7; row += 1) {
+    for (let col = 0; col < 7; col += 1) {
+      const cx = gx + col * cell;
+      const cy = gy + row * cell;
+      const bonus = MINI_BOARD_BONUSES[`${col},${row}`];
+      ctx.fillStyle = bonus
+        ? bonusFill[bonus]
+        : (isLatte ? 'rgba(239, 241, 245, 0.72)' : 'rgba(49, 50, 68, 0.56)');
+      ctx.fillRect(cx + 0.5, cy + 0.5, cell - 1, cell - 1);
+    }
+  }
+
+  // Subtle 7x7 grid lines
+  ctx.strokeStyle = isLatte ? 'rgba(76, 79, 105, 0.16)' : 'rgba(205, 214, 244, 0.12)';
+  ctx.lineWidth = 0.75;
+  for (let i = 0; i <= 7; i += 1) {
+    const px = gx + i * cell;
+    const py = gy + i * cell;
+    ctx.beginPath();
+    ctx.moveTo(px, gy);
+    ctx.lineTo(px, gy + gridSize);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(gx, py);
+    ctx.lineTo(gx + gridSize, py);
+    ctx.stroke();
+  }
+
+  // Centre star pip visible when board is empty
+  if (!withTiles) {
+    ctx.fillStyle = acc;
+    ctx.globalAlpha = 0.85;
+    ctx.font = `700 ${Math.max(7, Math.round(cell * 0.72))}px ${FONT_SANS}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('★', gx + 3.5 * cell, gy + 3.5 * cell + 0.5);
+    ctx.globalAlpha = 1;
+  }
+
+  // Miniature ivory Scrabble tiles snapped into intersecting ABOUT x HOME crossword
+  if (withTiles) {
+    const inset = Math.max(0.4, cell * 0.06);
+    const ts = cell - inset * 2;
+    const tr = Math.max(1.4, ts * 0.18);
+    const bevel = Math.max(1.2, ts * 0.14);
+    for (const tile of MINI_BOARD_TILES) {
+      const tx = gx + tile.col * cell + inset;
+      const ty = gy + tile.row * cell + inset;
+
+      // Mini warm peach bevel
+      roundedRectPath(ctx, tx, ty, ts, ts, tr);
+      ctx.fillStyle = '#fab387';
+      ctx.fill();
+
+      // Mini ivory Rosewater face
+      roundedRectPath(ctx, tx, ty, ts, ts - bevel, tr);
+      ctx.fillStyle = '#f5e0dc';
+      ctx.fill();
+
+      // Crisp miniature letter
+      ctx.fillStyle = '#1e1e2e';
+      ctx.font = `700 ${Math.max(5.5, ts * 0.68)}px ${FONT_SANS}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(tile.ch, tx + ts / 2, ty + (ts - bevel) / 2 + 0.4);
+    }
+  }
+
+  // Board frame rim
+  roundedRectPath(ctx, gx - 1.5, gy - 1.5, gridSize + 3, gridSize + 3, 4);
+  ctx.strokeStyle = isHighlighted ? acc : p.surface1;
+  ctx.globalAlpha = isHighlighted ? 0.65 : 0.72;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  // Footer label + compact status pill beneath the miniature board
+  const footerTop = gy + gridSize + 4;
+  const footerH = h - footerTop - 4;
+  ctx.font = `700 ${w < 84 ? 11 : 13}px ${FONT_SANS}`;
+  ctx.fillStyle = isHighlighted ? p.text : p.subtext;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(deck.label, w / 2, footerTop + footerH * 0.34);
+
+  const badgeStr = withTiles ? 'board' : 'dealt';
+  ctx.font = `600 ${w < 84 ? 8 : 9.5}px ${FONT_MONO}`;
+  const pillW = Math.min(w - 16, ctx.measureText(badgeStr).width + 12);
+  const pillH = w < 84 ? 14 : 16;
+  const pillX = w / 2 - pillW / 2;
+  const pillY = footerTop + footerH * 0.76 - pillH / 2;
+  roundedRectPath(ctx, pillX, pillY, pillW, pillH, pillH / 2);
+  ctx.fillStyle = isHighlighted && withTiles ? acc : (isLatte ? 'rgba(239, 241, 245, 0.85)' : 'rgba(24, 24, 37, 0.82)');
+  ctx.fill();
+  ctx.strokeStyle = isHighlighted ? acc : p.surface1;
+  ctx.globalAlpha = isHighlighted ? 0.72 : 0.55;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = isHighlighted && withTiles ? (isLatte ? '#eff1f5' : '#11111b') : (isHighlighted ? acc : p.muted);
+  ctx.fillText(badgeStr, w / 2, pillY + pillH / 2 + 0.5);
+
+  ctx.restore();
+
+  // Outer lifted border (dashed when dealt out, solid when stacked)
+  roundedRectPath(ctx, 1, 1, w - 2, h - 2, radius);
+  if (!withTiles) {
+    ctx.save();
+    ctx.setLineDash([6, 4]);
+    ctx.strokeStyle = isHighlighted ? acc : p.surface1;
+    ctx.globalAlpha = isHighlighted ? 0.85 : 0.65;
+    ctx.lineWidth = isHighlighted ? 1.8 : 1.3;
+    ctx.stroke();
+    ctx.restore();
+  } else {
+    ctx.strokeStyle = isHighlighted ? acc : p.surface1;
+    ctx.lineWidth = isHighlighted ? 2 : 1.5;
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------------------
 // Portrait 5:7 physical card-deck painters (placeholder, stack slice, card back)
 // ---------------------------------------------------------------------------
 
@@ -1109,6 +1455,10 @@ function buildDeckSliceTexture(w, h, p) {
 }
 
 function drawDeckPlaceholderCanvas(canvas, deck, totalCount, isActive, w, h, p) {
+  if (deck.isScrabble) {
+    drawScrabbleDockCanvas(canvas, deck, isActive, false, w, h, p);
+    return;
+  }
   const ctx = canvas.getContext('2d');
   ctx.save();
   ctx.setTransform(TEX_SCALE, 0, 0, TEX_SCALE, 0, 0);
@@ -1172,6 +1522,10 @@ function drawDeckPlaceholderCanvas(canvas, deck, totalCount, isActive, w, h, p) 
 }
 
 function drawDeckTopCardCanvas(canvas, deck, isHighlighted, w, h, p) {
+  if (deck.isScrabble) {
+    drawScrabbleDockCanvas(canvas, deck, isHighlighted, true, w, h, p);
+    return;
+  }
   const ctx = canvas.getContext('2d');
   ctx.save();
   ctx.setTransform(TEX_SCALE, 0, 0, TEX_SCALE, 0, 0);
@@ -1362,6 +1716,7 @@ async function initPixi() {
 
   // Shared procedural textures
   state.shadowTex = buildSoftShadowTexture(CARD_W, CARD_H, CARD_RADIUS, 26);
+  state.tileShadowTex = buildSoftShadowTexture(SCRABBLE_TEX_BASE, SCRABBLE_TEX_BASE, SCRABBLE_TILE_RADIUS, 12);
   state.foilTexA = buildFoilTexture(CARD_W, CARD_H, CARD_RADIUS, false);
   state.foilTexB = buildFoilTexture(CARD_W, CARD_H, CARD_RADIUS, true);
   state.sparkleTex = buildSparkleTexture();
@@ -1408,15 +1763,17 @@ function redrawDeckRecordTextures(drec, p) {
 }
 
 function syncDeckVisual(drec, p, dt, snap) {
+  const maxLift = drec.deck.isScrabble ? 5 : DECK_STACK_MAX_LIFT;
+  const maxSlices = drec.deck.isScrabble ? 3 : DECK_STACK_SLICES;
   const ratio = drec.totalCount > 0
     ? Math.max(0, Math.min(1, drec.remainingCount / drec.totalCount))
     : 0;
   const targetLift = drec.remainingCount > 0
-    ? Math.max(1.5, ratio * DECK_STACK_MAX_LIFT)
+    ? Math.max(1.5, ratio * maxLift)
     : 0;
   const targetStackScale = drec.remainingCount > 0
-    ? 0.93 + 0.07 * ratio
-    : 0.93;
+    ? (drec.deck.isScrabble ? 0.97 + 0.03 * ratio : 0.93 + 0.07 * ratio)
+    : (drec.deck.isScrabble ? 0.97 : 0.93);
 
   if (snap) {
     drec.visualLift = targetLift;
@@ -1429,7 +1786,7 @@ function syncDeckVisual(drec, p, dt, snap) {
 
   const hasCards = drec.remainingCount > 0;
   const visibleSlices = drec.remainingCount > 1
-    ? Math.max(1, Math.min(DECK_STACK_SLICES, Math.ceil(((drec.remainingCount - 1) / Math.max(1, drec.totalCount - 1)) * DECK_STACK_SLICES)))
+    ? Math.max(1, Math.min(maxSlices, Math.ceil(((drec.remainingCount - 1) / Math.max(1, drec.totalCount - 1)) * maxSlices)))
     : 0;
 
   drec.stackGroup.visible = hasCards;
@@ -1441,7 +1798,7 @@ function syncDeckVisual(drec, p, dt, snap) {
       const frac = k / Math.max(1, visibleSlices);
       const liftY = -(frac * drec.visualLift);
       sl.position.set(0, liftY);
-      const sliceScale = 0.93 + 0.07 * ((k + 1) / Math.max(1, DECK_STACK_SLICES)) * ratio;
+      const sliceScale = 0.93 + 0.07 * ((k + 1) / Math.max(1, maxSlices)) * ratio;
       sl.scale.set(sliceScale);
     }
   }
@@ -1483,6 +1840,25 @@ function refreshPixiForTheme() {
     syncDeckVisual(drec, p, 0, true);
   }
 
+  // Swap Scrabble tile sprites to fresh theme textures before releasing old cache entries.
+  const oldScrabbleTextures = Array.from(state.scrabbleTexCache.values());
+  state.scrabbleTexCache = new Map();
+  for (const tile of state.scrabbleTiles) {
+    if (!tile.destroyed) {
+      tile.tileSprite.texture = getScrabbleTileTexture(tile.ch, p);
+      tile.shadowSprite.alpha = p.shadowAlpha * 0.78;
+    }
+  }
+  for (const tile of state.recallingScrabbleTiles) {
+    if (!tile.destroyed) {
+      tile.tileSprite.texture = getScrabbleTileTexture(tile.ch, p);
+      tile.shadowSprite.alpha = p.shadowAlpha * 0.78;
+    }
+  }
+  for (const tex of oldScrabbleTextures) {
+    tex.destroy(true);
+  }
+
   for (const rec of state.cardRecords) {
     rec.shadowSprite.alpha = p.shadowAlpha;
     drawCardFaceToCanvas(rec.canvas, rec.deckKey, rec.item, p, null);
@@ -1508,10 +1884,10 @@ function measureLayout() {
   const originY = Math.round(spacerRect.top + window.scrollY);
 
   const deckCount = DECKS.length;
-  const narrow = viewportW < 600;
-  const deckGap = narrow ? 10 : 28;
+  const narrow = viewportW < 640;
+  const deckGap = narrow ? 8 : 24;
   const deckW = narrow
-    ? Math.max(68, Math.min(92, Math.floor((viewportW - 28 - deckGap * (deckCount - 1)) / deckCount)))
+    ? Math.max(58, Math.min(90, Math.floor((viewportW - 24 - deckGap * (deckCount - 1)) / deckCount)))
     : 104;
   const deckH = Math.round(deckW * (CARD_H / CARD_W));
 
@@ -1632,28 +2008,34 @@ function buildDecks(preserveCounts) {
     topCardSprite.height = deckH;
     topCardGroup.addChild(topCardSprite);
 
-    const countText = new PIXI.Text({
-      text: String(remainingCount),
-      style: {
-        fontFamily: FONT_MONO,
-        fontSize: deckW < 96 ? 10 : 11,
-        fontWeight: '600',
-        fill: isSelected ? (p.name === 'latte' ? '#eff1f5' : '#11111b') : p.subtext,
-      },
-    });
-    countText.anchor.set(0.5);
-    countText.position.set(0, Math.round(deckH * 0.15) + 0.5);
-    countText.resolution = Math.min(window.devicePixelRatio || 1, 2);
-    topCardGroup.addChild(countText);
+    let countText = null;
+    if (!deck.isScrabble) {
+      countText = new PIXI.Text({
+        text: String(remainingCount),
+        style: {
+          fontFamily: FONT_MONO,
+          fontSize: deckW < 96 ? 10 : 11,
+          fontWeight: '600',
+          fill: isSelected ? (p.name === 'latte' ? '#eff1f5' : '#11111b') : p.subtext,
+        },
+      });
+      countText.anchor.set(0.5);
+      countText.position.set(0, Math.round(deckH * 0.15) + 0.5);
+      countText.resolution = Math.min(window.devicePixelRatio || 1, 2);
+      topCardGroup.addChild(countText);
+    }
     container.addChild(topCardGroup);
 
     state.decksLayer.addChild(container);
 
-    const btn = el('button', 'a11y-deck-btn', `${deck.label} deck, ${totalCount} ${totalCount === 1 ? 'card' : 'cards'}`);
+    const btnLabel = deck.isScrabble
+      ? `${deck.label} Scrabble board`
+      : `${deck.label} deck (${totalCount} ${totalCount === 1 ? 'card' : 'cards'})`;
+    const btn = el('button', 'a11y-deck-btn', btnLabel);
     btn.type = 'button';
     btn.dataset.deck = deck.key;
     btn.setAttribute('aria-pressed', String(isSelected));
-    btn.setAttribute('aria-label', `${deck.label} deck (${totalCount} ${totalCount === 1 ? 'card' : 'cards'})`);
+    btn.setAttribute('aria-label', btnLabel);
     btn.style.left = `${Math.round(homeX - deckW / 2)}px`;
     btn.style.top = `${Math.round(homeY - originY - deckH / 2 - DECK_STACK_MAX_LIFT / 2)}px`;
     btn.style.width = `${Math.round(deckW)}px`;
@@ -1800,6 +2182,15 @@ function destroyCardRecord(rec) {
   rec.texture.destroy(true);
 }
 
+function destroyScrabbleTile(tile) {
+  if (!tile || tile.destroyed) {
+    return;
+  }
+  tile.destroyed = true;
+  // Shared cached letter textures remain alive in state.scrabbleTexCache.
+  tile.container.destroy({ children: true });
+}
+
 function flushRecallingCards() {
   for (const rec of state.recallingCards) {
     const homeDeck = findDeckRecord(rec.homeDeckKey || rec.deckKey);
@@ -1809,6 +2200,276 @@ function flushRecallingCards() {
     destroyCardRecord(rec);
   }
   state.recallingCards = [];
+
+  for (const tile of state.recallingScrabbleTiles) {
+    const aboutDeck = findDeckRecord('about');
+    if (aboutDeck) {
+      aboutDeck.remainingCount = Math.min(aboutDeck.totalCount, aboutDeck.remainingCount + 1);
+    }
+    destroyScrabbleTile(tile);
+  }
+  state.recallingScrabbleTiles = [];
+}
+
+function computeScrabbleSlots() {
+  const { viewportW, viewportH, originY, deckH } = state.layout;
+  const narrow = viewportW < 640;
+  const sidePad = narrow ? 14 : 44;
+  const availW = Math.max(240, viewportW - sidePad * 2);
+  const stageTopY = originY + DECK_STACK_MAX_LIFT + 8 + deckH + (narrow ? 22 : 34);
+  const footerReserve = 88;
+  const availStageH = Math.max(220, viewportH - stageTopY - footerReserve);
+
+  const tileGapFrac = 0.11;
+  const wordGapFrac = 0.44;
+  const rowGapFrac = 0.36;
+
+  let maxLineUnits = 1;
+  for (const line of ABOUT_LINES) {
+    let chars = 0;
+    let spaces = 0;
+    let prevNonSpace = false;
+    let intraGaps = 0;
+    for (let i = 0; i < line.length; i += 1) {
+      if (line[i] === ' ') {
+        spaces += 1;
+        prevNonSpace = false;
+      } else {
+        if (prevNonSpace) {
+          intraGaps += 1;
+        }
+        chars += 1;
+        prevNonSpace = true;
+      }
+    }
+    const units = chars + intraGaps * tileGapFrac + spaces * wordGapFrac;
+    if (units > maxLineUnits) {
+      maxLineUnits = units;
+    }
+  }
+
+  const totalRowUnits = ABOUT_LINES.length + (ABOUT_LINES.length - 1) * rowGapFrac;
+  const tileSize = Math.max(
+    13,
+    Math.min(46, Math.floor(Math.min(availW / maxLineUnits, (availStageH - 28) / totalRowUnits))),
+  );
+  state.layout.tileSize = tileSize;
+
+  const tileGap = Math.max(1.5, tileSize * tileGapFrac);
+  const wordGap = Math.max(5, tileSize * wordGapFrac);
+  const rowGap = Math.max(7, tileSize * rowGapFrac);
+
+  const totalBlockH = ABOUT_LINES.length * tileSize + (ABOUT_LINES.length - 1) * rowGap;
+  const blockTopY = stageTopY + Math.max(12, Math.round((availStageH - totalBlockH) * 0.42));
+
+  const slots = [];
+  let tileIdx = 0;
+
+  for (let row = 0; row < ABOUT_LINES.length; row += 1) {
+    const line = ABOUT_LINES[row];
+    // Measure exact row width
+    let lineW = 0;
+    let prevWasTile = false;
+    for (let i = 0; i < line.length; i += 1) {
+      if (line[i] === ' ') {
+        lineW += wordGap;
+        prevWasTile = false;
+      } else {
+        if (prevWasTile) {
+          lineW += tileGap;
+        }
+        lineW += tileSize;
+        prevWasTile = true;
+      }
+    }
+
+    let cursorX = (viewportW - lineW) / 2;
+    const cy = blockTopY + row * (tileSize + rowGap) + tileSize / 2;
+    prevWasTile = false;
+
+    for (let i = 0; i < line.length; i += 1) {
+      if (line[i] === ' ') {
+        cursorX += wordGap;
+        prevWasTile = false;
+        continue;
+      }
+      if (prevWasTile) {
+        cursorX += tileGap;
+      }
+      const cx = cursorX + tileSize / 2;
+      const baseRot = seeded(tileIdx * 7 + 19) * 1.45 * (Math.PI / 180);
+      slots.push({ x: cx, y: cy, baseRot, ch: line[i], row });
+      cursorX += tileSize;
+      prevWasTile = true;
+      tileIdx += 1;
+    }
+  }
+
+  const minViewportSpacer = Math.max(420, viewportH - originY - 76);
+  const contentSpacer = Math.ceil(blockTopY + totalBlockH - originY + 54);
+  if (els.scrollSpacer) {
+    els.scrollSpacer.style.height = `${Math.max(minViewportSpacer, contentSpacer)}px`;
+  }
+
+  return { slots, tileSize };
+}
+
+function recallScrabbleTiles() {
+  const reduced = isReducedMotion();
+  if (reduced) {
+    for (const tile of state.scrabbleTiles) {
+      destroyScrabbleTile(tile);
+    }
+    state.scrabbleTiles = [];
+    for (const tile of state.recallingScrabbleTiles) {
+      destroyScrabbleTile(tile);
+    }
+    state.recallingScrabbleTiles = [];
+    return false;
+  }
+
+  const launched = [];
+  const aboutDeck = findDeckRecord('about');
+  const tx = aboutDeck ? aboutDeck.homeX : state.layout.viewportW / 2;
+  const ty = aboutDeck ? aboutDeck.homeY : state.layout.originY + 90;
+
+  for (const tile of state.scrabbleTiles) {
+    if (!tile.launched) {
+      destroyScrabbleTile(tile);
+      continue;
+    }
+    launched.push({
+      tile,
+      dist: Math.hypot(tile.x - tx, tile.y - ty),
+    });
+  }
+  launched.sort((a, b) => a.dist - b.dist || a.tile.index - b.tile.index);
+
+  for (let queued = 0; queued < launched.length; queued += 1) {
+    const { tile } = launched[queued];
+    const dx = tx - tile.x;
+    const leanDir = dx === 0 ? (queued % 2 === 0 ? -1 : 1) : (dx > 0 ? 1 : -1);
+    const spinDeg = 18 + Math.abs(seeded(tile.index + 23)) * 18;
+
+    tile.recalling = true;
+    tile.recallFromX = tile.x;
+    tile.recallFromY = tile.y;
+    tile.recallFromRot = tile.rot;
+    tile.recallFromScale = tile.scale;
+    tile.recallDelay = queued * SCRABBLE_RECALL_STAGGER_SEC;
+    tile.recallElapsed = 0;
+    tile.recallDur = SCRABBLE_RECALL_FLIGHT_SEC;
+    tile.recallSpin = leanDir * spinDeg * (Math.PI / 180);
+    tile.recallArcX = leanDir * (12 + Math.abs(seeded(tile.index + 31)) * 18);
+    tile.container.zIndex = 140 + (launched.length - queued);
+    state.recallingScrabbleTiles.push(tile);
+  }
+
+  state.scrabbleTiles = [];
+  if (launched.length > 0) {
+    state.chainDelay = CHAIN_PAUSE_SEC;
+  }
+  return launched.length > 0;
+}
+
+function dealScrabbleAbout() {
+  if (!state.cardsLayer) {
+    return;
+  }
+
+  for (const old of state.cardRecords) {
+    destroyCardRecord(old);
+  }
+  state.cardRecords = [];
+  for (const oldTile of state.scrabbleTiles) {
+    destroyScrabbleTile(oldTile);
+  }
+  state.scrabbleTiles = [];
+  state.hoveredCardId = null;
+  state.focusedCardId = null;
+
+  const p = palette();
+  const reduced = isReducedMotion();
+  const { slots, tileSize } = computeScrabbleSlots();
+  const tileScale = tileSize / SCRABBLE_TEX_BASE;
+  const miniScale = Math.max(0.14, (state.layout.deckW * 0.14) / SCRABBLE_TEX_BASE);
+  const aboutDeck = findDeckRecord('about');
+
+  for (const drec of state.deckRecords) {
+    if (drec.deck.key === 'about') {
+      drec.remainingCount = reduced ? 0 : slots.length;
+    } else {
+      drec.remainingCount = drec.totalCount;
+    }
+    redrawDeckRecordTextures(drec, p);
+    syncDeckVisual(drec, p, 0, true);
+  }
+
+  if (els.a11yCards) {
+    els.a11yCards.textContent = '';
+    els.a11yCards.setAttribute('aria-label', 'About welcome message');
+    const srNote = el('p', 'sr-only', ABOUT_SR_TEXT);
+    els.a11yCards.appendChild(srNote);
+  }
+
+  const originX = aboutDeck ? aboutDeck.homeX : state.layout.viewportW / 2;
+  const originY = aboutDeck ? aboutDeck.homeY - aboutDeck.visualLift : state.layout.originY + 90;
+  const originRot = aboutDeck ? aboutDeck.rot : 0;
+
+  slots.forEach((slot, idx) => {
+    const tex = getScrabbleTileTexture(slot.ch, p);
+    const container = new PIXI.Container();
+    container.zIndex = reduced ? 20 + idx : 120 + idx;
+
+    const shadowSprite = new PIXI.Sprite(state.tileShadowTex);
+    shadowSprite.anchor.set(0.5);
+    shadowSprite.position.set(0, 5);
+    shadowSprite.alpha = p.shadowAlpha * 0.78;
+    container.addChild(shadowSprite);
+
+    const tileSprite = new PIXI.Sprite(tex);
+    tileSprite.anchor.set(0.5);
+    container.addChild(tileSprite);
+
+    const tile = {
+      index: idx,
+      ch: slot.ch,
+      row: slot.row,
+      container,
+      shadowSprite,
+      tileSprite,
+      destroyed: false,
+
+      homeX: slot.x,
+      homeY: slot.y,
+      baseRot: slot.baseRot,
+
+      x: reduced ? slot.x : originX,
+      y: reduced ? slot.y : originY,
+      vx: 0,
+      vy: 0,
+      rot: reduced ? slot.baseRot : originRot,
+      vRot: 0,
+      scale: reduced ? tileScale : miniScale,
+
+      dealDelay: reduced ? 0 : idx * SCRABBLE_DEAL_STAGGER_SEC,
+      launched: reduced,
+      dealt: reduced,
+      sparkled: reduced,
+
+      phaseY: idx * 0.42 + slot.row * 1.15,
+      phaseRot: idx * 0.57 + slot.row * 0.85,
+      freqY: 1.35 + (idx % 5) * 0.08,
+      freqRot: 1.05 + (idx % 4) * 0.09,
+    };
+
+    container.position.set(tile.x, tile.y);
+    container.rotation = tile.rot;
+    container.scale.set(tile.scale);
+    container.visible = reduced;
+    state.cardsLayer.addChild(container);
+    state.scrabbleTiles.push(tile);
+  });
 }
 
 function recallCurrentCards() {
@@ -1822,6 +2483,7 @@ function recallCurrentCards() {
       destroyCardRecord(rec);
     }
     state.cardRecords = [];
+    recallScrabbleTiles();
     flushRecallingCards();
     for (const drec of state.deckRecords) {
       drec.remainingCount = drec.totalCount;
@@ -1830,6 +2492,8 @@ function recallCurrentCards() {
     state.focusedCardId = null;
     return false;
   }
+
+  const recalledTiles = recallScrabbleTiles();
 
   // Reclaim nearest cards first so front rows clear a clean path for rows behind them.
   const launched = [];
@@ -1884,10 +2548,10 @@ function recallCurrentCards() {
   state.cardRecords = [];
   state.hoveredCardId = null;
   state.focusedCardId = null;
-  if (launched.length > 0) {
+  if (launched.length > 0 || recalledTiles) {
     state.chainDelay = CHAIN_PAUSE_SEC;
   }
-  return launched.length > 0;
+  return launched.length > 0 || recalledTiles;
 }
 
 function spawnDealSparkles(x, y, accentHex) {
@@ -1951,10 +2615,19 @@ function dealDeck(deckKey) {
     return;
   }
 
+  if (deckKey === 'about') {
+    dealScrabbleAbout();
+    return;
+  }
+
   for (const old of state.cardRecords) {
     destroyCardRecord(old);
   }
   state.cardRecords = [];
+  for (const oldTile of state.scrabbleTiles) {
+    destroyScrabbleTile(oldTile);
+  }
+  state.scrabbleTiles = [];
   state.hoveredCardId = null;
   state.focusedCardId = null;
 
@@ -1978,6 +2651,7 @@ function dealDeck(deckKey) {
 
   if (els.a11yCards) {
     els.a11yCards.textContent = '';
+    els.a11yCards.setAttribute('aria-label', 'Active deck cards');
   }
 
   const originDeckX = homeDeck ? homeDeck.homeX : state.layout.viewportW / 2;
@@ -2270,7 +2944,7 @@ function resolveInitialDeck(data) {
     return 'links';
   }
 
-  return normalizeDeckKey(data && data.default_deck) || 'projects';
+  return normalizeDeckKey(data && data.default_deck) || 'about';
 }
 
 function syncDeckHash(deckKey) {
@@ -2285,6 +2959,15 @@ function syncDeckHash(deckKey) {
   } catch (_) {
     // Ignore history API restrictions in opaque origins.
   }
+}
+
+function announceDeckSwitch(deckKey) {
+  if (deckKey === 'about') {
+    announce('Showing About welcome message.');
+    return;
+  }
+  const meta = DECKS.find((d) => d.key === deckKey);
+  announce(`Dealt ${meta ? meta.label : deckKey} deck, ${deckItems(deckKey).length} cards.`);
 }
 
 function switchDeck(deckKey, opts) {
@@ -2304,7 +2987,9 @@ function switchDeck(deckKey, opts) {
   }
 
   // Clicking the already-active dealt deck while idle is a calm no-op.
-  if (deckKey === state.activeDeck && state.recallingCards.length === 0 && !state.pendingDeck && state.cardRecords.length > 0) {
+  const hasActiveStageItems = state.cardRecords.length > 0 || state.scrabbleTiles.length > 0;
+  const isRecalling = state.recallingCards.length > 0 || state.recallingScrabbleTiles.length > 0;
+  if (deckKey === state.activeDeck && !isRecalling && !state.pendingDeck && hasActiveStageItems) {
     return;
   }
 
@@ -2319,19 +3004,18 @@ function switchDeck(deckKey, opts) {
     state.chainDelay = 0;
     dealDeck(deckKey);
     if (!wasSame) {
-      const meta = DECKS.find((d) => d.key === deckKey);
-      announce(`Dealt ${meta ? meta.label : deckKey} deck, ${deckItems(deckKey).length} cards.`);
+      announceDeckSwitch(deckKey);
     }
     return;
   }
 
-  // If cards are currently on the table, vacuum them back into their home deck first.
-  if (state.cardRecords.length > 0) {
+  // If cards or Scrabble tiles are currently on the table, vacuum them back into their home deck first.
+  if (state.cardRecords.length > 0 || state.scrabbleTiles.length > 0) {
     recallCurrentCards();
   }
 
   // If nothing is recalling, deal immediately.
-  if (state.recallingCards.length === 0) {
+  if (state.recallingCards.length === 0 && state.recallingScrabbleTiles.length === 0) {
     state.activeDeck = deckKey;
     state.pendingDeck = null;
     state.chainDelay = 0;
@@ -2339,8 +3023,7 @@ function switchDeck(deckKey, opts) {
   }
 
   if (!wasSame) {
-    const meta = DECKS.find((d) => d.key === deckKey);
-    announce(`Dealt ${meta ? meta.label : deckKey} deck, ${deckItems(deckKey).length} cards.`);
+    announceDeckSwitch(deckKey);
   }
 }
 
@@ -2365,8 +3048,8 @@ function relayoutScene() {
     }
   }
 
-  // Complete any in-flight recall cleanly on viewport resize so cards stay aligned.
-  if (state.recallingCards.length > 0) {
+  // Complete any in-flight recall cleanly on viewport resize so cards and tiles stay aligned.
+  if (state.recallingCards.length > 0 || state.recallingScrabbleTiles.length > 0) {
     flushRecallingCards();
   }
   const queued = state.pendingDeck;
@@ -2379,6 +3062,34 @@ function relayoutScene() {
   if (queued) {
     state.activeDeck = queued;
     dealDeck(queued);
+    return;
+  }
+
+  if (state.activeDeck === 'about') {
+    const { slots, tileSize } = computeScrabbleSlots();
+    const tileScale = tileSize / SCRABBLE_TEX_BASE;
+    state.scrabbleTiles.forEach((tile, idx) => {
+      const slot = slots[idx];
+      if (!slot) {
+        return;
+      }
+      tile.homeX = slot.x;
+      tile.homeY = slot.y;
+      tile.baseRot = slot.baseRot;
+      if (tile.launched) {
+        tile.x = slot.x;
+        tile.y = slot.y;
+        tile.vx = 0;
+        tile.vy = 0;
+        tile.rot = slot.baseRot;
+        tile.vRot = 0;
+        tile.scale = tileScale;
+        tile.dealt = true;
+        tile.container.position.set(tile.x, tile.y);
+        tile.container.rotation = tile.rot;
+        tile.container.scale.set(tileScale);
+      }
+    });
     return;
   }
 
@@ -2518,8 +3229,50 @@ function onTick(ticker) {
     }
   }
 
-  // Chain the newly requested deck deal once all recalled cards land in their home deck
-  if (state.recallingCards.length === 0 && state.pendingDeck) {
+  // 2b. Fast magnetic recall: swoop Scrabble tiles back into the About mini Scrabble board
+  const miniTileScale = Math.max(0.14, (deckW * 0.14) / SCRABBLE_TEX_BASE);
+  for (let i = state.recallingScrabbleTiles.length - 1; i >= 0; i -= 1) {
+    const tile = state.recallingScrabbleTiles[i];
+    if (tile.recallDelay > 0) {
+      tile.recallDelay -= dt;
+      continue;
+    }
+
+    tile.recallElapsed += dt;
+    const u = Math.min(1, tile.recallElapsed / tile.recallDur);
+    const e = Math.pow(u, 1.55);
+
+    const aboutDeck = findDeckRecord('about');
+    const targetX = aboutDeck ? aboutDeck.homeX : state.layout.viewportW / 2;
+    const targetY = aboutDeck ? aboutDeck.homeY - aboutDeck.visualLift : state.layout.originY + 90;
+    const targetRot = aboutDeck ? aboutDeck.rot : 0;
+
+    const arc = Math.sin(u * Math.PI) * tile.recallArcX;
+    tile.x = tile.recallFromX + (targetX - tile.recallFromX) * e + arc;
+    tile.y = tile.recallFromY + (targetY - tile.recallFromY) * e;
+    tile.rot = tile.recallFromRot + (targetRot + tile.recallSpin - tile.recallFromRot) * e;
+    tile.scale = tile.recallFromScale + (miniTileScale - tile.recallFromScale) * e;
+
+    tile.container.position.set(tile.x, tile.y);
+    tile.container.rotation = tile.rot;
+    tile.container.scale.set(tile.scale);
+    tile.container.alpha = u > 0.86 ? Math.max(0.2, 1 - (u - 0.86) / 0.16) : 1;
+
+    if (u >= 1) {
+      if (aboutDeck) {
+        aboutDeck.remainingCount = Math.min(aboutDeck.totalCount, aboutDeck.remainingCount + 1);
+        aboutDeck.catchBump = 1;
+        if (i % 6 === 0) {
+          spawnDeckArrivalSparkles(aboutDeck.homeX, aboutDeck.homeY - aboutDeck.visualLift, p.peach);
+        }
+      }
+      destroyScrabbleTile(tile);
+      state.recallingScrabbleTiles.splice(i, 1);
+    }
+  }
+
+  // Chain the newly requested deck deal once all recalled cards/tiles land in their home deck
+  if (state.recallingCards.length === 0 && state.recallingScrabbleTiles.length === 0 && state.pendingDeck) {
     if (state.chainDelay > 0) {
       state.chainDelay -= dt;
     } else {
@@ -2690,6 +3443,117 @@ function onTick(ticker) {
       : 0;
     rec.foilMeshA.alpha += (targetFoilA - rec.foilMeshA.alpha) * lerp;
     rec.foilMeshB.alpha += (targetFoilB - rec.foilMeshB.alpha) * lerp;
+  }
+
+  // 5. Scrabble About tiles: sequential deal-out, gentle bob/sway, and playful hover lift
+  if (state.scrabbleTiles.length > 0) {
+    const tileSize = state.layout.tileSize || 44;
+    const baseTileScale = tileSize / SCRABBLE_TEX_BASE;
+    const hitHalf = tileSize * 0.56;
+    const pointerX = state.pointer.x;
+    const pointerY = state.pointer.y + window.scrollY;
+    const pointerOnStage = state.pointer.active && !state.modalOpen && !state.hoveredDeckKey;
+
+    for (let i = 0; i < state.scrabbleTiles.length; i += 1) {
+      const tile = state.scrabbleTiles[i];
+      if (reduced) {
+        tile.x = tile.homeX;
+        tile.y = tile.homeY;
+        tile.rot = tile.baseRot;
+        tile.scale = baseTileScale;
+        tile.container.visible = true;
+        tile.container.position.set(tile.x, tile.y);
+        tile.container.rotation = tile.rot;
+        tile.container.scale.set(tile.scale);
+        tile.container.zIndex = 20 + i;
+        continue;
+      }
+
+      if (!tile.launched) {
+        if (tile.dealDelay > 0) {
+          tile.dealDelay -= dt;
+          continue;
+        }
+        tile.launched = true;
+        const aboutDeck = findDeckRecord('about');
+        const launchX = aboutDeck ? aboutDeck.homeX : state.layout.viewportW / 2;
+        const launchY = aboutDeck ? aboutDeck.homeY - aboutDeck.visualLift : state.layout.originY + 90;
+        if (aboutDeck) {
+          aboutDeck.remainingCount = Math.max(0, aboutDeck.remainingCount - 1);
+          aboutDeck.recoil = 0.65;
+        }
+
+        const dx = tile.homeX - launchX;
+        const flickDir = dx === 0 ? (i % 2 === 0 ? 1 : -1) : (dx > 0 ? 1 : -1);
+        const flickDeg = 20 + Math.abs(seeded(i + 29)) * 16;
+        tile.x = launchX;
+        tile.y = launchY;
+        tile.vx = dx * 0.72 + flickDir * 48;
+        tile.vy = -95;
+        tile.rot = flickDir * flickDeg * (Math.PI / 180);
+        tile.vRot = 0;
+        tile.scale = miniTileScale;
+        tile.container.position.set(tile.x, tile.y);
+        tile.container.rotation = tile.rot;
+        tile.container.scale.set(tile.scale);
+        tile.container.visible = true;
+      }
+
+      const isHovered = pointerOnStage
+        && tile.dealt
+        && Math.abs(pointerX - tile.homeX) <= hitHalf
+        && Math.abs(pointerY - tile.homeY) <= hitHalf;
+
+      const hoverNx = isHovered
+        ? Math.max(-1, Math.min(1, (pointerX - tile.homeX) / hitHalf))
+        : 0;
+
+      const bobY = isHovered ? -7 : Math.sin(t * tile.freqY + tile.phaseY) * 3.2;
+      const targetX = tile.homeX;
+      const targetY = tile.homeY + bobY;
+      const swayRot = Math.sin(t * tile.freqRot + tile.phaseRot) * (1.5 * (Math.PI / 180));
+      const targetRot = isHovered
+        ? hoverNx * (8.5 * (Math.PI / 180)) + (i % 2 === 0 ? 0.04 : -0.04)
+        : tile.baseRot + swayRot;
+
+      const posK = tile.dealt ? (isHovered ? 180 : 75) : 135;
+      const posDamp = tile.dealt ? (isHovered ? 18 : 12) : 15;
+      const rotK = tile.dealt ? 110 : 120;
+      const rotDamp = tile.dealt ? 14 : 14;
+
+      tile.vx += ((targetX - tile.x) * posK - tile.vx * posDamp) * dt;
+      tile.vy += ((targetY - tile.y) * posK - tile.vy * posDamp) * dt;
+      tile.x += tile.vx * dt;
+      tile.y += tile.vy * dt;
+
+      tile.vRot += ((targetRot - tile.rot) * rotK - tile.vRot * rotDamp) * dt;
+      tile.rot += tile.vRot * dt;
+
+      if (!tile.dealt && Math.hypot(targetX - tile.x, targetY - tile.y) < 14 && Math.hypot(tile.vx, tile.vy) < 180) {
+        tile.dealt = true;
+        if (!tile.sparkled) {
+          tile.sparkled = true;
+          if (i % 7 === 0) {
+            spawnDeckArrivalSparkles(tile.homeX, tile.homeY, p.peach);
+          }
+        }
+      }
+
+      const targetScale = baseTileScale * (isHovered ? 1.16 : 1);
+      const scaleLerp = Math.min(1, dt * (tile.dealt ? 16 : 10));
+      tile.scale += (targetScale - tile.scale) * scaleLerp;
+
+      tile.container.position.set(tile.x, tile.y);
+      tile.container.rotation = tile.rot;
+      tile.container.scale.set(tile.scale);
+      tile.container.zIndex = isHovered ? 220 : (tile.dealt ? 20 + i : 120 + i);
+
+      const shadowLerp = Math.min(1, dt * 15);
+      const targetShX = isHovered ? -hoverNx * 5 : 0;
+      const targetShY = isHovered ? 11 : 5;
+      tile.shadowSprite.x += (targetShX - tile.shadowSprite.x) * shadowLerp;
+      tile.shadowSprite.y += (targetShY - tile.shadowSprite.y) * shadowLerp;
+    }
   }
 }
 
@@ -4352,7 +5216,7 @@ function bindEvents() {
     const rawHash = String(window.location.hash || '').replace(/^#/, '').trim();
     const target = rawHash
       ? normalizeDeckKey(rawHash)
-      : (normalizeDeckKey(state.data && state.data.default_deck) || 'projects');
+      : (normalizeDeckKey(state.data && state.data.default_deck) || 'about');
     if (target && target !== effectiveDeckKey()) {
       switchDeck(target, { syncHash: false });
     }

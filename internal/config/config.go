@@ -29,6 +29,8 @@ const (
 	// HaberdasherSortRelease sorts curated Haberdasher projects descending by latest release timestamp.
 	HaberdasherSortRelease = "release"
 
+	// SiteDeckAbout selects the About Scrabble landing view on initial load.
+	SiteDeckAbout = "about"
 	// SiteDeckProjects selects the Projects card deck on initial load.
 	SiteDeckProjects = "projects"
 	// SiteDeckLinks selects the Links card deck on initial load.
@@ -661,15 +663,15 @@ func (c *Config) applySiteDefaultsAndValidate() error {
 
 	deck := strings.ToLower(strings.TrimSpace(c.Site.DefaultDeck))
 	if deck == "" {
-		deck = SiteDeckProjects
+		deck = SiteDeckAbout
 	}
 	switch deck {
-	case SiteDeckProjects, SiteDeckLinks, SiteDeckMedia, SiteDeckBlog:
+	case SiteDeckAbout, SiteDeckProjects, SiteDeckLinks, SiteDeckMedia, SiteDeckBlog:
 		c.Site.DefaultDeck = deck
 	default:
 		return fmt.Errorf(
-			"site.default_deck must be one of %q, %q, %q, or %q, got %q",
-			SiteDeckProjects, SiteDeckLinks, SiteDeckMedia, SiteDeckBlog, c.Site.DefaultDeck,
+			"site.default_deck must be one of %q, %q, %q, %q, or %q, got %q",
+			SiteDeckAbout, SiteDeckProjects, SiteDeckLinks, SiteDeckMedia, SiteDeckBlog, c.Site.DefaultDeck,
 		)
 	}
 

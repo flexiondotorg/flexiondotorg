@@ -39,9 +39,9 @@ func Build(in Input) (*SiteData, error) {
 	cfg := in.Config
 	defaultDeck := strings.ToLower(strings.TrimSpace(cfg.Site.DefaultDeck))
 	switch defaultDeck {
-	case config.SiteDeckProjects, config.SiteDeckLinks, config.SiteDeckMedia, config.SiteDeckBlog:
+	case config.SiteDeckAbout, config.SiteDeckProjects, config.SiteDeckLinks, config.SiteDeckMedia, config.SiteDeckBlog:
 	default:
-		defaultDeck = config.SiteDeckProjects
+		defaultDeck = config.SiteDeckAbout
 	}
 	defaultSort := strings.ToLower(strings.TrimSpace(cfg.Haberdasher.Sort))
 	if defaultSort == "" {
@@ -83,7 +83,7 @@ func buildProfile(cfg *config.Config) ProfileData {
 		title = strings.TrimSpace(cfg.Profile.Name)
 	}
 	if title == "" {
-		title = "Wimpy's World"
+		title = "Martin Wimpress"
 	}
 
 	subtitle := strings.TrimSpace(cfg.Site.Description)
@@ -709,7 +709,7 @@ func deriveIdentityStat(icon, rawURL, hostLabel string) StatRow {
 			if seg := lastPathSegment(parsed.Path); seg != "" {
 				return StatRow{Label: "PROFILE", Value: seg}
 			}
-		case "github":
+		case "github", "user":
 			if seg := lastPathSegment(parsed.Path); seg != "" {
 				return StatRow{Label: "HANDLE", Value: "@" + strings.TrimPrefix(seg, "@")}
 			}
@@ -1032,7 +1032,7 @@ func parseBioParagraphs(raw string) ([]BioParagraph, string) {
 
 func normalizeAccent(accent, icon string) string {
 	switch strings.ToLower(strings.TrimSpace(accent)) {
-	case "mauve", "lavender", "blue", "sapphire", "teal", "green", "yellow", "peach", "red", "pink":
+	case "mauve", "lavender", "blue", "sapphire", "teal", "green", "yellow", "peach", "red", "pink", "rosewater":
 		return strings.ToLower(strings.TrimSpace(accent))
 	}
 	switch strings.ToLower(strings.TrimSpace(icon)) {
@@ -1052,6 +1052,8 @@ func normalizeAccent(accent, icon string) string {
 		return "lavender"
 	case "heart":
 		return "pink"
+	case "user":
+		return "rosewater"
 	default:
 		return "mauve"
 	}
