@@ -183,7 +183,7 @@ site:
       url: "https://linuxmatters.sh"
       icon: "podcast"
       accent: "yellow"
-    - title: "Wimpy's World Discord"
+    - title: "Discord"
       slug: "discord"
       category: "Community"
       description: "Friendly Linux and open-source community hub."
