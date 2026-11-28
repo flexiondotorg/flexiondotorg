@@ -457,3 +457,220 @@ func TestParseBlogRSSReadTimeAndSubtitle(t *testing.T) {
 		t.Errorf("expected items[0].Summary to keep description content, got %q", items[0].Summary)
 	}
 }
+
+func TestParseYouTubeAtomVideoIDAndThumbnail(t *testing.T) {
+	t.Parallel()
+
+	feed := `<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015"
+      xmlns:media="http://search.yahoo.com/mrss/"
+      xmlns="http://www.w3.org/2005/Atom">
+  <entry>
+    <yt:videoId>dQw4w9WgXcQ</yt:videoId>
+    <title>Tagged Video</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=dQw4w9WgXcQ"/>
+    <published>2026-03-10T12:00:00+00:00</published>
+    <media:group>
+      <media:thumbnail url="https://i4.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg" width="480" height="360"/>
+      <media:description>Video notes</media:description>
+    </media:group>
+  </entry>
+  <entry>
+    <title>URL Fallback Video</title>
+    <link rel="alternate" href="https://youtu.be/AbCdEf12345"/>
+    <published>2026-03-09T12:00:00+00:00</published>
+    <media:group>
+      <media:thumbnail url="javascript:alert(1)"/>
+      <media:description>Fallback notes</media:description>
+    </media:group>
+  </entry>
+</feed>`
+
+	items, err := Parse([]byte(feed), 0)
+	if err != nil {
+		t.Fatalf("Parse failed: %v", err)
+	}
+	if len(items) != 2 {
+		t.Fatalf("len(items) = %d, want 2", len(items))
+	}
+	if items[0].VideoID != "dQw4w9WgXcQ" {
+		t.Errorf("items[0].VideoID = %q, want dQw4w9WgXcQ", items[0].VideoID)
+	}
+	if items[0].ThumbnailURL != "https://i4.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg" {
+		t.Errorf("items[0].ThumbnailURL = %q", items[0].ThumbnailURL)
+	}
+	if items[1].VideoID != "AbCdEf12345" {
+		t.Errorf("items[1].VideoID = %q, want AbCdEf12345", items[1].VideoID)
+	}
+	if items[1].ThumbnailURL != "" {
+		t.Errorf("items[1].ThumbnailURL = %q, want empty for unsafe scheme", items[1].ThumbnailURL)
+	}
+}
+
+func TestExtractYouTubeVideoIDAndValidation(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		rawURL string
+		want   string
+	}{
+		{"https://www.youtube.com/watch?v=dQw4w9WgXcQ", "dQw4w9WgXcQ"},
+		{"https://youtube.com/watch?v=abc_123-XYZ&t=42", "abc_123-XYZ"},
+		{"https://youtu.be/AbCdEf12345?si=test", "AbCdEf12345"},
+		{"https://www.youtube.com/live/LiveId_1234", "LiveId_1234"},
+		{"https://www.youtube.com/shorts/Short_98765", "Short_98765"},
+		{"https://www.youtube-nocookie.com/embed/EmbedID1234", "EmbedID1234"},
+		{"https://www.youtube.com/watch?v=short", ""},
+		{"https://www.youtube.com/watch?v=bad!chars$", ""},
+		{"https://example.com/watch?v=dQw4w9WgXcQ", ""},
+		{"not a url ://", ""},
+	}
+
+	for _, tc := range cases {
+		if got := ExtractYouTubeVideoID(tc.rawURL); got != tc.want {
+			t.Errorf("ExtractYouTubeVideoID(%q) = %q, want %q", tc.rawURL, got, tc.want)
+		}
+	}
+}
+
+func TestYouTubePlaylistURLs(t *testing.T) {
+	t.Parallel()
+
+	videosURL, streamsURL, ok := YouTubePlaylistURLs("https://www.youtube.com/feeds/videos.xml?channel_id=UChpYmMp7EFaxuogUX1eAqyw")
+	if !ok {
+		t.Fatal("expected ok=true for UC channel feed URL")
+	}
+	if videosURL != "https://www.youtube.com/feeds/videos.xml?playlist_id=UULFhpYmMp7EFaxuogUX1eAqyw" {
+		t.Errorf("videosURL = %q", videosURL)
+	}
+	if streamsURL != "https://www.youtube.com/feeds/videos.xml?playlist_id=UULVhpYmMp7EFaxuogUX1eAqyw" {
+		t.Errorf("streamsURL = %q", streamsURL)
+	}
+
+	if _, _, ok := YouTubePlaylistURLs("https://www.youtube.com/feeds/videos.xml?playlist_id=PL12345"); ok {
+		t.Error("expected ok=false when channel_id is absent")
+	}
+	if _, _, ok := YouTubePlaylistURLs("https://www.youtube.com/feeds/videos.xml?channel_id=XX12345"); ok {
+		t.Error("expected ok=false when channel_id does not start with UC")
+	}
+}
+
+func TestFetchYouTubeDualFeedMergeDedupSortTopFive(t *testing.T) {
+	t.Parallel()
+
+	makeAtom := func(entries ...string) string {
+		return `<?xml version="1.0" encoding="UTF-8"?><feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">` +
+			strings.Join(entries, "") + `</feed>`
+	}
+	entry := func(id, title, published, updated string) string {
+		return fmt.Sprintf(`<entry><yt:videoId>%s</yt:videoId><title>%s</title><link rel="alternate" href="https://www.youtube.com/watch?v=%s"/><published>%s</published><updated>%s</updated><media:group><media:description>Desc %s</media:description></media:group></entry>`, id, title, id, published, updated, id)
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Query().Get("playlist_id") {
+		case "UULFtest1234":
+			_, _ = w.Write([]byte(makeAtom(
+				entry("vid0001", "Newest Video", "2026-11-24T10:00:00Z", "2026-11-24T10:00:00Z"),
+				entry("shared1", "Overlap Item", "2026-11-22T10:00:00Z", "2026-11-22T10:00:00Z"),
+				entry("vid0003", "Older Video", "2026-11-20T10:00:00Z", "2026-11-25T23:59:59Z"),
+				entry("vid0004", "Oldest Video", "2026-11-18T10:00:00Z", "2026-11-18T10:00:00Z"),
+			)))
+		case "UULVtest1234":
+			_, _ = w.Write([]byte(makeAtom(
+				entry("live001", "Newest Stream", "2026-11-23T10:00:00Z", "2026-11-23T10:00:00Z"),
+				entry("shared1", "Overlap Item", "2026-11-22T10:00:00Z", "2026-11-22T10:00:00Z"),
+				entry("live003", "Mid Stream", "2026-11-21T10:00:00Z", "2026-11-21T10:00:00Z"),
+				entry("live004", "Old Stream", "2026-11-19T10:00:00Z", "2026-11-19T10:00:00Z"),
+			)))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	items, err := FetchYouTube(context.Background(), srv.Client(), srv.URL+"/feeds/videos.xml?channel_id=UCtest1234", 5)
+	if err != nil {
+		t.Fatalf("FetchYouTube failed: %v", err)
+	}
+	if len(items) != 5 {
+		t.Fatalf("len(items) = %d, want 5", len(items))
+	}
+
+	want := []struct {
+		id   string
+		kind string
+	}{
+		{"vid0001", MediaKindVideo},
+		{"live001", MediaKindLivestream},
+		{"shared1", MediaKindLivestream}, // duplicate must keep Livestream
+		{"live003", MediaKindLivestream},
+		{"vid0003", MediaKindVideo},
+	}
+	for i, tc := range want {
+		if items[i].VideoID != tc.id || items[i].MediaKind != tc.kind {
+			t.Errorf("items[%d] = (id=%q, kind=%q), want (id=%q, kind=%q)", i, items[i].VideoID, items[i].MediaKind, tc.id, tc.kind)
+		}
+	}
+}
+
+func TestFetchYouTubeFallbackWhenPlaylistFails(t *testing.T) {
+	t.Parallel()
+
+	fallbackAtom := `<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns="http://www.w3.org/2005/Atom">
+  <entry>
+    <yt:videoId>chan001</yt:videoId>
+    <title>Channel Fallback Video</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=chan001"/>
+    <published>2026-11-20T10:00:00Z</published>
+  </entry>
+  <entry>
+    <yt:videoId>live001</yt:videoId>
+    <title>Live Replay</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=live001"/>
+    <published>2026-11-22T10:00:00Z</published>
+  </entry>
+</feed>`
+
+	streamAtom := `<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns="http://www.w3.org/2005/Atom">
+  <entry>
+    <yt:videoId>live001</yt:videoId>
+    <title>Live Replay</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=live001"/>
+    <published>2026-11-22T10:00:00Z</published>
+  </entry>
+</feed>`
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Query().Get("playlist_id") == "UULFpartial":
+			http.Error(w, "playlist unavailable", http.StatusNotFound)
+		case r.URL.Query().Get("playlist_id") == "UULVpartial":
+			_, _ = w.Write([]byte(streamAtom))
+		case r.URL.Query().Get("channel_id") == "UCpartial":
+			_, _ = w.Write([]byte(fallbackAtom))
+		default:
+			http.Error(w, "all failed", http.StatusBadGateway)
+		}
+	}))
+	defer srv.Close()
+
+	items, err := FetchYouTube(context.Background(), srv.Client(), srv.URL+"/feeds/videos.xml?channel_id=UCpartial", 5)
+	if err != nil {
+		t.Fatalf("FetchYouTube partial fallback failed: %v", err)
+	}
+	if len(items) != 2 {
+		t.Fatalf("len(items) = %d, want 2", len(items))
+	}
+	if items[0].VideoID != "live001" || items[0].MediaKind != MediaKindLivestream {
+		t.Errorf("items[0] = %+v, want live001 Livestream", items[0])
+	}
+	if items[1].VideoID != "chan001" || items[1].MediaKind != MediaKindVideo {
+		t.Errorf("items[1] = %+v, want chan001 Video", items[1])
+	}
+
+	if _, err := FetchYouTube(context.Background(), srv.Client(), srv.URL+"/feeds/videos.xml?channel_id=UCbroken", 5); err == nil {
+		t.Fatal("expected error when both playlists and channel_id fallback fail")
+	}
+}

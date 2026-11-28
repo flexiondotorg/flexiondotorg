@@ -379,8 +379,13 @@ site:
 	if data.Packages[0].Packages[0].Name != "deb-get" || data.Packages[0].Packages[0].URL != "https://apt.wimpys.world/#deb-get" {
 		t.Fatalf("packages not sorted or formatted cleanly: %+v", data.Packages[0].Packages)
 	}
-	if len(data.Links) != 13 {
-		t.Fatalf("len(Links) = %d, want 13", len(data.Links))
+	if len(data.Links) != 12 {
+		t.Fatalf("len(Links) = %d, want 12 (excluding Wimpy's World Blog)", len(data.Links))
+	}
+	for _, link := range data.Links {
+		if link.ID == "wimpys-world-blog" || link.ID == "blog" || strings.EqualFold(link.Icon, "blog") {
+			t.Errorf("unexpected blog link card in Links deck: %+v", link)
+		}
 	}
 	if data.Links[0].Badge != "184 online" || len(data.Links[0].Meta) != 2 || len(data.Links[0].Stats) != 2 || data.Links[0].Stats[0].Label != "ONLINE" || !data.Links[0].Stats[0].Highlight {
 		t.Fatalf("discord link not enriched: %+v", data.Links[0])
@@ -397,32 +402,29 @@ site:
 	if data.Links[3].Badge != "2 active" || len(data.Links[3].Meta) != 2 || len(data.Links[3].Stats) != 2 {
 		t.Fatalf("sponsors link not enriched: %+v", data.Links[3])
 	}
-	if len(data.Links[4].Stats) != 2 || data.Links[4].Stats[0].Label != "LATEST" || data.Links[4].Stats[1].Label != "SITE" {
-		t.Fatalf("blog link stats wrong: %+v", data.Links[4].Stats)
+	if len(data.Links[4].Stats) != 2 || data.Links[4].Stats[0].Value != "#94" || data.Links[4].Stats[1].Label != "PUBLISHED" {
+		t.Fatalf("podcast link stats wrong: %+v", data.Links[4].Stats)
 	}
-	if len(data.Links[5].Stats) != 2 || data.Links[5].Stats[0].Value != "#94" || data.Links[5].Stats[1].Label != "PUBLISHED" {
-		t.Fatalf("podcast link stats wrong: %+v", data.Links[5].Stats)
+	if len(data.Links[5].Stats) != 2 || data.Links[5].Stats[0].Value != "3,282" || data.Links[5].Stats[1].Value != "327" {
+		t.Fatalf("mastodon link live stats wrong: %+v", data.Links[5].Stats)
 	}
-	if len(data.Links[6].Stats) != 2 || data.Links[6].Stats[0].Value != "3,282" || data.Links[6].Stats[1].Value != "327" {
-		t.Fatalf("mastodon link live stats wrong: %+v", data.Links[6].Stats)
+	if len(data.Links[6].Stats) != 2 || data.Links[6].Stats[0].Value != "821" || data.Links[6].Stats[1].Value != "144" {
+		t.Fatalf("bluesky link live stats wrong: %+v", data.Links[6].Stats)
 	}
-	if len(data.Links[7].Stats) != 2 || data.Links[7].Stats[0].Value != "821" || data.Links[7].Stats[1].Value != "144" {
-		t.Fatalf("bluesky link live stats wrong: %+v", data.Links[7].Stats)
+	if len(data.Links[7].Stats) != 2 || data.Links[7].Stats[0].Value != "1,533" || data.Links[7].Stats[1].Value != "WimpysWorld" {
+		t.Fatalf("twitch link live stats wrong: %+v", data.Links[7].Stats)
 	}
-	if len(data.Links[8].Stats) != 2 || data.Links[8].Stats[0].Value != "1,533" || data.Links[8].Stats[1].Value != "WimpysWorld" {
-		t.Fatalf("twitch link live stats wrong: %+v", data.Links[8].Stats)
+	if len(data.Links[8].Stats) != 2 || data.Links[8].Stats[0].Value != "4.48K" || data.Links[8].Stats[1].Value != "144" {
+		t.Fatalf("youtube link live stats wrong: %+v", data.Links[8].Stats)
 	}
-	if len(data.Links[9].Stats) != 2 || data.Links[9].Stats[0].Value != "4.48K" || data.Links[9].Stats[1].Value != "144" {
-		t.Fatalf("youtube link live stats wrong: %+v", data.Links[9].Stats)
+	if len(data.Links[9].Stats) != 2 || data.Links[9].Stats[0].Value != "296" || data.Links[9].Stats[1].Value != "15" {
+		t.Fatalf("steam link live stats wrong: %+v", data.Links[9].Stats)
 	}
-	if len(data.Links[10].Stats) != 2 || data.Links[10].Stats[0].Value != "296" || data.Links[10].Stats[1].Value != "15" {
-		t.Fatalf("steam link live stats wrong: %+v", data.Links[10].Stats)
+	if len(data.Links[10].Stats) != 2 || data.Links[10].Stats[0].Value != "2" || data.Links[10].Stats[1].Value != "wimpress.itch.io" {
+		t.Fatalf("itch.io link live stats wrong: %+v", data.Links[10].Stats)
 	}
-	if len(data.Links[11].Stats) != 2 || data.Links[11].Stats[0].Value != "2" || data.Links[11].Stats[1].Value != "wimpress.itch.io" {
-		t.Fatalf("itch.io link live stats wrong: %+v", data.Links[11].Stats)
-	}
-	if len(data.Links[12].Stats) != 1 || data.Links[12].Stats[0].Label != "FOCUS" || data.Links[12].Stats[0].Value != "Indie Games" {
-		t.Fatalf("custom link stats wrong: %+v", data.Links[12].Stats)
+	if len(data.Links[11].Stats) != 1 || data.Links[11].Stats[0].Label != "FOCUS" || data.Links[11].Stats[0].Value != "Indie Games" {
+		t.Fatalf("custom link stats wrong: %+v", data.Links[11].Stats)
 	}
 	if len(data.Links[3].Sponsors) != 2 || data.Links[3].Sponsors[0].Login != "alice" || data.Links[3].Sponsors[0].URL != "https://github.com/alice" {
 		t.Fatalf("sponsors handles not populated: %+v", data.Links[3].Sponsors)
@@ -590,6 +592,8 @@ site:
 		"maxAnisotropy: 4",
 		"key: 'blog'",
 		"Read full post",
+		"youtube-nocookie.com/embed/",
+		"Watch on YouTube",
 	} {
 		if !strings.Contains(appJS, wantJS) {
 			t.Errorf("app.js missing expected snippet %q", wantJS)
@@ -669,5 +673,89 @@ feeds:
 	}
 	if len(data.Media) != 1 || data.Media[0].Kind != "video" {
 		t.Fatalf("expected YouTube video card, got: %+v", data.Media)
+	}
+}
+
+func TestBuildMediaYouTubeCardsAndBlogLinkExclusion(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
+	cfg, err := config.Parse([]byte(`
+profile:
+  name: "Martin Wimpress"
+  handle: "flexiondotorg"
+feeds:
+  youtube:
+    enabled: false
+    title: "YouTube"
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UChpYmMp7EFaxuogUX1eAqyw"
+    site_url: "https://youtube.com/WimpysWorld"
+    max_items: 5
+site:
+  links:
+    - title: "Wimpy's World Blog"
+      slug: "wimpys-world-blog"
+      category: "Sites"
+      url: "https://blog.wimpys.world"
+      icon: "blog"
+    - title: "Blog By Host"
+      slug: "notes"
+      category: "Sites"
+      url: "https://blog.wimpys.world/posts/"
+      icon: "globe"
+    - title: "Blog By Slug"
+      slug: "blog"
+      category: "Sites"
+      url: "https://example.com/writing"
+      icon: "globe"
+    - title: "YouTube"
+      slug: "youtube"
+      category: "Video"
+      url: "https://youtube.com/WimpysWorld"
+      icon: "youtube"
+`))
+	if err != nil {
+		t.Fatalf("config.Parse failed: %v", err)
+	}
+
+	data, err := Build(Input{
+		Config: cfg,
+		YouTube: []rss.Item{
+			{
+				Title:       "Live NixOS Packaging",
+				URL:         "https://www.youtube.com/watch?v=LiveID_1234",
+				VideoID:     "LiveID_1234",
+				MediaKind:   rss.MediaKindLivestream,
+				PublishedAt: now.Add(-2 * 24 * time.Hour),
+				Summary:     "Live stream walkthrough.",
+			},
+			{
+				Title:       "Quickemu Deep Dive",
+				URL:         "https://youtu.be/VidID_56789",
+				PublishedAt: now.Add(-4 * 24 * time.Hour),
+				Summary:     "Regular video walkthrough.",
+			},
+		},
+		GeneratedAt: now,
+	})
+	if err != nil {
+		t.Fatalf("Build failed: %v", err)
+	}
+
+	if len(data.Links) != 1 || data.Links[0].ID != "youtube" {
+		t.Fatalf("expected all blog variants filtered from Links, got: %+v", data.Links)
+	}
+	if len(data.Media) != 2 {
+		t.Fatalf("len(Media) = %d, want 2 YouTube cards even when feeds.youtube.enabled=false", len(data.Media))
+	}
+
+	first := data.Media[0]
+	if first.Kind != "video" || first.VideoID != "LiveID_1234" || first.MediaKind != "Livestream" || first.Badge != "Livestream" || first.Accent != "red" || first.Icon != "youtube" || first.Category != "YouTube" {
+		t.Errorf("unexpected livestream MediaCard: %+v", first)
+	}
+
+	second := data.Media[1]
+	if second.Kind != "video" || second.VideoID != "VidID_56789" || second.MediaKind != "Video" || second.Badge != "Video" || second.DateLabel != "20 Nov 2026" {
+		t.Errorf("unexpected video MediaCard: %+v", second)
 	}
 }

@@ -462,6 +462,120 @@ site:
 	}
 }
 
+func TestRunFetchesDualYouTubeFeedEvenWhenDisabledForVitrine(t *testing.T) {
+	t.Parallel()
+
+	fixedNow := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/feeds/videos.xml" && r.URL.Query().Get("playlist_id") == "UULFdemo1234":
+			_, _ = w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+  <entry><yt:videoId>vid0001</yt:videoId><title>Video 1</title><link rel="alternate" href="https://www.youtube.com/watch?v=vid0001"/><published>2026-11-25T10:00:00Z</published><media:group><media:description>V1</media:description></media:group></entry>
+  <entry><yt:videoId>both001</yt:videoId><title>Both Stream and Video</title><link rel="alternate" href="https://www.youtube.com/watch?v=both001"/><published>2026-11-23T10:00:00Z</published><media:group><media:description>Shared</media:description></media:group></entry>
+  <entry><yt:videoId>vid0003</yt:videoId><title>Video 3</title><link rel="alternate" href="https://www.youtube.com/watch?v=vid0003"/><published>2026-11-21T10:00:00Z</published><media:group><media:description>V3</media:description></media:group></entry>
+  <entry><yt:videoId>vid0004</yt:videoId><title>Video 4</title><link rel="alternate" href="https://www.youtube.com/watch?v=vid0004"/><published>2026-11-19T10:00:00Z</published><media:group><media:description>V4</media:description></media:group></entry>
+</feed>`))
+		case r.URL.Path == "/feeds/videos.xml" && r.URL.Query().Get("playlist_id") == "UULVdemo1234":
+			_, _ = w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+  <entry><yt:videoId>live001</yt:videoId><title>Stream 1</title><link rel="alternate" href="https://www.youtube.com/watch?v=live001"/><published>2026-11-24T10:00:00Z</published><media:group><media:description>S1</media:description></media:group></entry>
+  <entry><yt:videoId>both001</yt:videoId><title>Both Stream and Video</title><link rel="alternate" href="https://www.youtube.com/watch?v=both001"/><published>2026-11-23T10:00:00Z</published><media:group><media:description>Shared</media:description></media:group></entry>
+  <entry><yt:videoId>live003</yt:videoId><title>Stream 3</title><link rel="alternate" href="https://www.youtube.com/watch?v=live003"/><published>2026-11-22T10:00:00Z</published><media:group><media:description>S3</media:description></media:group></entry>
+</feed>`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "vitrine.yaml")
+	cfgYAML := `profile:
+  name: "Martin Wimpress"
+  handle: "exampleuser"
+haberdasher:
+  enabled: false
+feeds:
+  youtube:
+    enabled: false
+    title: "YouTube"
+    url: "` + srv.URL + `/feeds/videos.xml?channel_id=UCdemo1234"
+    site_url: "https://youtube.com/WimpysWorld"
+    max_items: 5
+site:
+  title: "Wimpy's World"
+  domain: "wimpys.world"
+  url: "https://wimpys.world"
+  links:
+    - title: "Wimpy's World Blog"
+      slug: "wimpys-world-blog"
+      category: "Sites"
+      url: "https://blog.wimpys.world"
+      icon: "blog"
+    - title: "YouTube"
+      slug: "youtube"
+      category: "Video"
+      url: "https://youtube.com/WimpysWorld"
+      icon: "youtube"
+`
+	if err := os.WriteFile(cfgPath, []byte(cfgYAML), 0o600); err != nil {
+		t.Fatalf("write config: %v", err)
+	}
+
+	outDir := filepath.Join(dir, "dist")
+	ghClient := &gh.Client{
+		HTTPClient: srv.Client(),
+		APIBaseURL: srv.URL,
+		RawBaseURL: srv.URL,
+		WebBaseURL: srv.URL,
+	}
+
+	var stderr bytes.Buffer
+	err := run(context.Background(), []string{"-config", cfgPath, "-out", outDir}, runtimeDeps{
+		now:          func() time.Time { return fixedNow },
+		httpClient:   srv.Client(),
+		githubClient: ghClient,
+		stderr:       &stderr,
+	})
+	if err != nil {
+		t.Fatalf("run failed: %v\nstderr:\n%s", err, stderr.String())
+	}
+
+	dataBytes, err := os.ReadFile(filepath.Join(outDir, "data.json"))
+	if err != nil {
+		t.Fatalf("read data.json: %v", err)
+	}
+	var got site.SiteData
+	if err := json.Unmarshal(dataBytes, &got); err != nil {
+		t.Fatalf("unmarshal data.json: %v", err)
+	}
+
+	if len(got.Links) != 1 || got.Links[0].ID != "youtube" {
+		t.Fatalf("expected blog excluded from Links, got: %+v", got.Links)
+	}
+	if len(got.Media) != 5 {
+		t.Fatalf("len(Media) = %d, want top 5 YouTube cards: %+v", len(got.Media), got.Media)
+	}
+
+	wantOrder := []struct {
+		videoID string
+		kind    string
+	}{
+		{"vid0001", "Video"},
+		{"live001", "Livestream"},
+		{"both001", "Livestream"},
+		{"live003", "Livestream"},
+		{"vid0003", "Video"},
+	}
+	for i, tc := range wantOrder {
+		if got.Media[i].VideoID != tc.videoID || got.Media[i].MediaKind != tc.kind || got.Media[i].Badge != tc.kind {
+			t.Errorf("Media[%d] = (video_id=%q, media_kind=%q, badge=%q), want (%q, %q)", i, got.Media[i].VideoID, got.Media[i].MediaKind, got.Media[i].Badge, tc.videoID, tc.kind)
+		}
+	}
+}
+
 func writeTestJSON(t *testing.T, w http.ResponseWriter, v any) {
 	t.Helper()
 	w.Header().Set("Content-Type", "application/json")

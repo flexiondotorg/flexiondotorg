@@ -216,3 +216,57 @@ func TestLoadDataAndSaveDataCache(t *testing.T) {
 		t.Fatalf("fromURL.Profile.Title = %q, want Wimpy's World", fromURL.Profile.Title)
 	}
 }
+
+func TestMergeFallbackPreservesCachedYouTubeCards(t *testing.T) {
+	t.Parallel()
+
+	fallback := &SiteData{
+		Media: []MediaCard{
+			{ID: "podcast-ep-1", Kind: "episode", Title: "Old Episode"},
+			{
+				ID:        "youtube-1",
+				Kind:      "video",
+				Title:     "Cached Livestream",
+				URL:       "https://www.youtube.com/watch?v=Stream_1234",
+				VideoID:   "Stream_1234",
+				MediaKind: "Livestream",
+				Badge:     "Livestream",
+			},
+			{
+				ID:    "youtube-2",
+				Kind:  "video",
+				Title: "Legacy Cached Video Without VideoID",
+				URL:   "https://www.youtube.com/watch?v=Legacy_5678",
+			},
+		},
+	}
+
+	current := &SiteData{
+		Media: []MediaCard{
+			{ID: "podcast-ep-1", Kind: "episode", Title: "Fresh Episode"},
+		},
+	}
+
+	enabled := map[string]bool{
+		"episode": true,
+		"post":    true,
+		"video":   true,
+	}
+
+	report := MergeFallback(current, fallback, enabled)
+	if !report.Used() || len(report.MediaKindsRestored) != 1 || report.MediaKindsRestored[0] != "video" {
+		t.Fatalf("unexpected fallback report: %+v", report)
+	}
+	if len(current.Media) != 3 {
+		t.Fatalf("len(Media) = %d, want 3 (1 live episode + 2 cached videos)", len(current.Media))
+	}
+	if current.Media[0].Title != "Fresh Episode" {
+		t.Errorf("live episode overwritten: %+v", current.Media[0])
+	}
+	if current.Media[1].VideoID != "Stream_1234" || current.Media[1].MediaKind != "Livestream" {
+		t.Errorf("cached livestream card altered: %+v", current.Media[1])
+	}
+	if current.Media[2].VideoID != "Legacy_5678" || current.Media[2].MediaKind != "Video" {
+		t.Errorf("legacy cached video not backfilled: %+v", current.Media[2])
+	}
+}

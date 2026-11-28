@@ -217,6 +217,8 @@ type MediaCard struct {
 	SiteURL         string          `json:"site_url,omitempty"`
 	CoverURL        string          `json:"cover_url,omitempty"`
 	AudioURL        string          `json:"audio_url,omitempty"`
+	VideoID         string          `json:"video_id,omitempty"`
+	MediaKind       string          `json:"media_kind,omitempty"`
 	Icon            string          `json:"icon"`
 	IconSVG         string          `json:"icon_svg"`
 	Accent          string          `json:"accent"`

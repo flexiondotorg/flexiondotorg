@@ -696,7 +696,7 @@ button {
   animation: flip-card-float 5.6s ease-in-out infinite;
 }
 
-.flip-float-wrap.is-floating:has(a:hover, button:hover, input:hover, a:focus-visible, button:focus-visible, input:focus-visible) {
+.flip-float-wrap.is-floating:has(a:hover, button:hover, input:hover, iframe:hover, .video-embed:hover, a:focus-visible, button:focus-visible, input:focus-visible, iframe:focus) {
   animation-play-state: paused;
 }
 
@@ -1288,6 +1288,28 @@ a.detail-stat.is-fresh:hover {
 
 .sponsor-chip.is-past:hover {
   color: var(--link-text);
+}
+
+/* On-demand 16:9 responsive YouTube embed inside flipped Media cards */
+.video-embed {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  flex: none;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--mantle);
+  border: 1.5px solid var(--surface1);
+  cursor: default;
+}
+
+.video-embed-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
 }
 
 /* Mini audio & text-to-speech player inside flipped Media cards */

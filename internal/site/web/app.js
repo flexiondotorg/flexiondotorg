@@ -830,7 +830,7 @@ function extractCardTopTrumpsModel(deckKey, item, p) {
     rows.push({ label: 'LATEST', value: (latest && (latest.age || latest.date_label)) || '—', valueColor: p.text });
     rows.push({ label: 'SITE', value: mediaHostLabel(item, 'blog.wimpys.world'), valueColor: p.subtext });
   } else {
-    rows.push({ label: 'PUBLISHED', value: item.age || item.date_label || '—', valueColor: p.text });
+    rows.push({ label: 'PUBLISHED', value: item.date_label || item.age || '—', valueColor: p.text });
     rows.push({ label: 'SITE', value: 'YouTube', valueColor: p.subtext });
   }
 
@@ -838,7 +838,7 @@ function extractCardTopTrumpsModel(deckKey, item, p) {
     accent,
     topLeft: item.category || (deckKey === 'blog' ? 'Blog' : 'Media'),
     dotColor: accent,
-    topBadge: item.badge || '',
+    topBadge: item.badge || item.media_kind || '',
     topBadgeFresh: false,
     title: item.title || (deckKey === 'blog' ? 'Blog Post' : 'Media'),
     desc: item.summary || item.subtitle || '',
@@ -3441,6 +3441,43 @@ function buildBlogSpeechPlayer(speechText) {
   return wrap;
 }
 
+const YOUTUBE_VIDEO_ID_RE = /^[A-Za-z0-9_-]{6,20}$/;
+
+function isValidYouTubeVideoID(raw) {
+  return typeof raw === 'string' && YOUTUBE_VIDEO_ID_RE.test(raw);
+}
+
+function buildYouTubeVideoPlayer(videoID, title) {
+  if (!isValidYouTubeVideoID(videoID)) {
+    return null;
+  }
+
+  const wrap = el('div', 'video-embed');
+  wrap.dataset.playerKind = 'youtube-embed';
+  wrap.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+  });
+
+  const iframe = document.createElement('iframe');
+  iframe.className = 'video-embed-frame';
+  iframe.src = `https://www.youtube-nocookie.com/embed/${videoID}`;
+  iframe.title = title ? `${title} - YouTube video player` : 'YouTube video player';
+  iframe.loading = 'lazy';
+  iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+  iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+  iframe.allowFullscreen = true;
+
+  wrap.appendChild(iframe);
+
+  state.mediaCleanup = () => {
+    iframe.src = 'about:blank';
+    iframe.remove();
+    wrap.textContent = '';
+  };
+
+  return wrap;
+}
+
 function makeActionIconSVG(kind) {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
@@ -3577,6 +3614,8 @@ function buildModalHeader(deckKey, item, primaryURL) {
     const parts = [item.category || (deckKey === 'blog' ? 'Blog' : 'Media')];
     if (item.episode) {
       parts.push(`Episode #${item.episode}`);
+    } else if (item.kind === 'video' && item.media_kind) {
+      parts.push(item.media_kind);
     }
     if (item.date_label) {
       parts.push(item.date_label);
@@ -3762,6 +3801,9 @@ function buildModalContent(deckKey, item) {
     if (item.episode) {
       mediaStats.appendChild(el('span', 'detail-stat', `#${item.episode}`));
     }
+    if (item.kind === 'video' && item.media_kind) {
+      mediaStats.appendChild(el('span', 'detail-stat', item.media_kind));
+    }
     if (item.duration) {
       mediaStats.appendChild(el('span', 'detail-stat', item.duration));
     } else if (item.read_time_minutes > 0) {
@@ -3774,6 +3816,13 @@ function buildModalContent(deckKey, item) {
     }
     if (mediaStats.childElementCount > 0) {
       scroll.appendChild(mediaStats);
+    }
+
+    if (item.kind === 'video' && isValidYouTubeVideoID(item.video_id)) {
+      const videoEmbed = buildYouTubeVideoPlayer(item.video_id, item.title);
+      if (videoEmbed) {
+        scroll.appendChild(videoEmbed);
+      }
     }
 
     if (item.summary) {
@@ -3806,7 +3855,7 @@ function buildModalContent(deckKey, item) {
       primaryLabel = 'Visit Blog ↗';
       primaryHref = (item.site_url && isSafeURL(item.site_url)) ? item.site_url : item.url;
     } else if (item.kind === 'video') {
-      primaryLabel = 'Watch Video ↗';
+      primaryLabel = 'Watch on YouTube ↗';
     }
     mediaActions.appendChild(linkEl(primaryHref, 'action-btn is-primary', primaryLabel));
     if (item.site_url && item.site_url !== primaryHref && isSafeURL(item.site_url)) {
@@ -3936,6 +3985,7 @@ function finishModalClose(restoreFocus) {
     els.flipCard.style.transform = '';
   }
   if (els.flipBack) {
+    els.flipBack.textContent = '';
     delete els.flipBack.dataset.cardAccent;
     delete els.flipBack.dataset.cardBrand;
   }
@@ -4001,6 +4051,7 @@ function triggerCardOpen(rec, triggerEl, byKeyboard) {
   const startW = CARD_W * (rec.scaleX || cardScale);
   const startH = CARD_H * (rec.scaleY || cardScale);
 
+  stopActiveMediaPlayer();
   mountFrontFaceSnapshot(rec);
   applyBackFaceBranding(rec.deckKey, rec.item);
   els.flipBack.textContent = '';
@@ -4152,7 +4203,7 @@ function trapModalFocus(ev) {
     return;
   }
   const focusable = els.flipBack.querySelectorAll(
-    'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), iframe, [tabindex]:not([tabindex="-1"])'
   );
   if (focusable.length === 0) {
     return;
@@ -4231,7 +4282,7 @@ function bindEvents() {
       if (sel && String(sel).trim().length > 0) {
         return;
       }
-      if (ev.target && ev.target.closest('a, button, input, select, textarea, label, .media-player')) {
+      if (ev.target && ev.target.closest('a, button, input, select, textarea, label, .media-player, .video-embed')) {
         return;
       }
       closeDetailModal();

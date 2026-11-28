@@ -53,6 +53,9 @@ type Item struct {
 	Subtitle        string
 	AudioURL        string
 	ReadTimeMinutes int
+	VideoID         string
+	ThumbnailURL    string
+	MediaKind       string
 }
 
 type xmlText struct {
@@ -95,11 +98,17 @@ type atomEntry struct {
 	Links      []atomLink     `xml:"link"`
 	Published  string         `xml:"published"`
 	Summary    string         `xml:"summary"`
+	VideoID    string         `xml:"http://www.youtube.com/xml/schemas/2015 videoId"`
 	MediaGroup atomMediaGroup `xml:"http://search.yahoo.com/mrss/ group"`
 }
 
 type atomMediaGroup struct {
-	Description string `xml:"http://search.yahoo.com/mrss/ description"`
+	Description string               `xml:"http://search.yahoo.com/mrss/ description"`
+	Thumbnails  []atomMediaThumbnail `xml:"http://search.yahoo.com/mrss/ thumbnail"`
+}
+
+type atomMediaThumbnail struct {
+	URL string `xml:"url,attr"`
 }
 
 type atomLink struct {
@@ -280,15 +289,33 @@ func parseAtom(data []byte) ([]Item, error) {
 			summary = entry.MediaGroup.Description
 		}
 
+		link := selectAtomLink(entry.Links)
+		videoID := strings.TrimSpace(entry.VideoID)
+		if !ValidYouTubeVideoID(videoID) {
+			videoID = ExtractYouTubeVideoID(link)
+		}
+
 		items = append(items, Item{
-			Title:       cleanText(entry.Title),
-			URL:         selectAtomLink(entry.Links),
-			PublishedAt: publishedAt,
-			Summary:     cleanText(summary),
-			Subtitle:    cleanText(entry.Summary),
+			Title:        cleanText(entry.Title),
+			URL:          link,
+			PublishedAt:  publishedAt,
+			Summary:      cleanText(summary),
+			Subtitle:     cleanText(entry.Summary),
+			VideoID:      videoID,
+			ThumbnailURL: selectAtomThumbnail(entry.MediaGroup.Thumbnails),
 		})
 	}
 	return items, nil
+}
+
+func selectAtomThumbnail(thumbnails []atomMediaThumbnail) string {
+	for _, thumb := range thumbnails {
+		rawURL := strings.TrimSpace(thumb.URL)
+		if err := validateHTTPURL(rawURL); err == nil {
+			return rawURL
+		}
+	}
+	return ""
 }
 
 func selectAtomLink(links []atomLink) string {

@@ -23,9 +23,10 @@ import (
 var version = "dev"
 
 const (
-	defaultRunTimeout  = 2 * time.Minute
-	defaultHTTPTimeout = 30 * time.Second
-	siteBlogMaxItems   = 10
+	defaultRunTimeout   = 2 * time.Minute
+	defaultHTTPTimeout  = 30 * time.Second
+	siteBlogMaxItems    = 10
+	siteYouTubeMaxItems = 5
 )
 
 type cliOptions struct {
@@ -122,7 +123,7 @@ func run(ctx context.Context, args []string, deps runtimeDeps) error {
 	socialProfiles := fetchSocialProfiles(ctx, deps.httpClient, cfg.Site.Links, deps.socialFetcher, deps.stderr)
 	podcastItems := fetchFeed(ctx, deps.httpClient, cfg.Feeds.Podcast, "podcast", 0, deps.stderr)
 	blogItems := fetchFeed(ctx, deps.httpClient, cfg.Feeds.Blog, "blog", siteBlogMaxItems, deps.stderr)
-	youtubeItems := fetchFeed(ctx, deps.httpClient, cfg.Feeds.YouTube, "youtube", 0, deps.stderr)
+	youtubeItems := fetchYouTubeFeed(ctx, deps.httpClient, cfg.Feeds.YouTube, deps.stderr)
 
 	logProgress("building portfolio site data...")
 	siteData, err := site.Build(site.Input{
@@ -210,7 +211,7 @@ func enabledMediaKinds(cfg *config.Config) map[string]bool {
 	return map[string]bool{
 		"episode": cfg.Feeds.Podcast != nil && cfg.Feeds.Podcast.Enabled,
 		"post":    cfg.Feeds.Blog != nil && cfg.Feeds.Blog.Enabled,
-		"video":   cfg.Feeds.YouTube != nil && cfg.Feeds.YouTube.Enabled,
+		"video":   cfg.Feeds.YouTube != nil && strings.TrimSpace(cfg.Feeds.YouTube.URL) != "",
 	}
 }
 
@@ -410,6 +411,27 @@ func fetchFeed(
 	items, err := rss.Fetch(ctx, httpClient, feedCfg.URL, limit)
 	if err != nil {
 		fmt.Fprintf(stderr, "warning: %s feed fetch failed: %v\n", label, err)
+		return nil
+	}
+	return items
+}
+
+func fetchYouTubeFeed(
+	ctx context.Context,
+	httpClient *http.Client,
+	feedCfg *config.FeedConfig,
+	stderr io.Writer,
+) []rss.Item {
+	if feedCfg == nil || strings.TrimSpace(feedCfg.URL) == "" {
+		return nil
+	}
+	limit := siteYouTubeMaxItems
+	if feedCfg.MaxItems > 0 && feedCfg.MaxItems < limit {
+		limit = feedCfg.MaxItems
+	}
+	items, err := rss.FetchYouTube(ctx, httpClient, feedCfg.URL, limit)
+	if err != nil {
+		fmt.Fprintf(stderr, "warning: youtube feed fetch failed: %v\n", err)
 		return nil
 	}
 	return items

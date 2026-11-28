@@ -51,7 +51,7 @@ func Build(in Input) (*SiteData, error) {
 	hostLogos := make(map[string]string)
 	packages := buildPackages(in.Catalogue, hostLogos)
 	projects := buildProjects(in.Catalogue, now)
-	links := buildLinks(cfg, in.GitHub, in.Discord, in.Social, in.Podcast, in.Blog, now)
+	links := buildLinks(cfg, in.GitHub, in.Discord, in.Social, in.Podcast, now)
 	media := buildMedia(cfg, in.Podcast, in.YouTube, now)
 	blog := buildBlog(cfg, in.Blog, now)
 
@@ -322,7 +322,7 @@ func buildLinks(
 	ghData *gh.ProfileData,
 	disc discord.Status,
 	social map[string]SocialProfile,
-	podcastItems, blogItems []rss.Item,
+	podcastItems []rss.Item,
 	now time.Time,
 ) []LinkCard {
 	configured := cfg.Site.Links
@@ -345,6 +345,9 @@ func buildLinks(
 
 	for i, link := range configured {
 		slug := linkLookupKey(link, i)
+		if isSiteBlogLink(link, slug) {
+			continue
+		}
 		seen[slug]++
 		id := slug
 		if seen[slug] > 1 {
@@ -369,10 +372,24 @@ func buildLinks(
 			Accent:      accent,
 		}
 
-		enrichLinkCard(&card, link, cfg, ghData, disc, social[slug], podcastItems, blogItems, now)
+		enrichLinkCard(&card, link, cfg, ghData, disc, social[slug], podcastItems, now)
 		cards = append(cards, card)
 	}
 	return cards
+}
+
+func isSiteBlogLink(link config.SiteLink, slug string) bool {
+	if slug == "blog" || slug == "wimpys-world-blog" {
+		return true
+	}
+	if strings.EqualFold(strings.TrimSpace(link.Icon), "blog") {
+		return true
+	}
+	parsed, err := url.Parse(strings.TrimSpace(link.URL))
+	if err == nil && strings.EqualFold(strings.TrimPrefix(parsed.Hostname(), "www."), "blog.wimpys.world") {
+		return true
+	}
+	return false
 }
 
 func enrichLinkCard(
@@ -382,7 +399,7 @@ func enrichLinkCard(
 	ghData *gh.ProfileData,
 	disc discord.Status,
 	socialProf SocialProfile,
-	podcastItems, blogItems []rss.Item,
+	podcastItems []rss.Item,
 	now time.Time,
 ) {
 	icon := strings.ToLower(strings.TrimSpace(card.Icon))
@@ -406,8 +423,6 @@ func enrichLinkCard(
 		enrichGitHubLinkCard(card, cfg, ghData)
 	case icon == "heart" || card.ID == "github-sponsors" || strings.Contains(strings.ToLower(card.URL), "github.com/sponsors/"):
 		enrichSponsorsLinkCard(card, cfg, ghData)
-	case icon == "blog" || card.ID == "wimpys-world-blog":
-		enrichBlogLinkCard(card, blogItems, now)
 	case icon == "podcast" || card.ID == "linux-matters":
 		enrichPodcastLinkCard(card, podcastItems, now)
 	case icon == "mastodon" || card.ID == "mastodon":
@@ -545,19 +560,6 @@ func enrichSponsorsLinkCard(card *LinkCard, cfg *config.Config, ghData *gh.Profi
 	if len(card.Stats) == 0 {
 		card.Stats = []StatRow{{Label: "SITE", Value: card.HostLabel}}
 	}
-}
-
-func enrichBlogLinkCard(card *LinkCard, blogItems []rss.Item, now time.Time) {
-	if len(blogItems) > 0 {
-		latest := toMediaEntry(blogItems[0], now)
-		latestVal := fallbackText(latest.Age, latest.DateLabel)
-		if latestVal != "" {
-			card.Stats = append(card.Stats, StatRow{Label: "LATEST", Value: latestVal})
-			card.Meta = append(card.Meta, "Latest post "+latestVal)
-		}
-		card.Meta = append(card.Meta, fmt.Sprintf("%d recent posts", len(blogItems)))
-	}
-	card.Stats = append(card.Stats, StatRow{Label: "SITE", Value: card.HostLabel})
 }
 
 func enrichPodcastLinkCard(card *LinkCard, podcastItems []rss.Item, now time.Time) {
@@ -794,21 +796,35 @@ func buildMedia(
 		}
 	}
 
-	if yt := cfg.Feeds.YouTube; yt != nil && yt.Enabled {
+	if yt := cfg.Feeds.YouTube; yt != nil && (yt.Enabled || strings.TrimSpace(yt.URL) != "") {
 		for i, item := range youtubeItems {
 			entry := toMediaEntry(item, now)
+			videoID := strings.TrimSpace(item.VideoID)
+			if !rss.ValidYouTubeVideoID(videoID) {
+				videoID = rss.ExtractYouTubeVideoID(entry.URL)
+			}
+			mediaKind := strings.TrimSpace(item.MediaKind)
+			if mediaKind != rss.MediaKindLivestream {
+				mediaKind = rss.MediaKindVideo
+			}
+			itemURL := entry.URL
+			if itemURL == "" && videoID != "" {
+				itemURL = "https://www.youtube.com/watch?v=" + videoID
+			}
 			cards = append(cards, MediaCard{
 				ID:          fmt.Sprintf("youtube-%d", i+1),
 				Kind:        "video",
-				Category:    "Video",
+				Category:    "YouTube",
 				Title:       entry.Title,
-				Summary:     entry.Summary,
-				URL:         fallbackURL(entry.URL, yt.SiteURL),
+				Summary:     truncateExcerpt(entry.Summary, 360),
+				URL:         fallbackURL(itemURL, yt.SiteURL),
 				SiteURL:     yt.SiteURL,
+				VideoID:     videoID,
+				MediaKind:   mediaKind,
 				Icon:        "youtube",
 				IconSVG:     BrandIconSVG("youtube"),
 				Accent:      "red",
-				Badge:       entry.Age,
+				Badge:       mediaKind,
 				PublishedAt: entry.PublishedAt,
 				DateLabel:   entry.DateLabel,
 				Age:         entry.Age,

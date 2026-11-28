@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/flexiondotorg/flexiondotorg/internal/rss"
 )
 
 const maxFallbackDataBytes = 10 << 20 // 10 MiB
@@ -407,6 +409,14 @@ func mergeMedia(current, fallback *SiteData, enabledKinds map[string]bool, repor
 		}
 		if enabledKinds != nil && !enabledKinds[prev.Kind] {
 			continue
+		}
+		if prev.Kind == "video" {
+			if !rss.ValidYouTubeVideoID(prev.VideoID) {
+				prev.VideoID = rss.ExtractYouTubeVideoID(prev.URL)
+			}
+			if prev.MediaKind == "" {
+				prev.MediaKind = rss.MediaKindVideo
+			}
 		}
 		current.Media = append(current.Media, prev)
 		if !restoredKinds[prev.Kind] {
