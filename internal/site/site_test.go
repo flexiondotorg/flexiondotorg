@@ -594,9 +594,26 @@ site:
 		"Read full post",
 		"youtube-nocookie.com/embed/",
 		"Watch on YouTube",
+		"fullscreenchange",
+		"lastFullscreenExitAt",
 	} {
 		if !strings.Contains(appJS, wantJS) {
 			t.Errorf("app.js missing expected snippet %q", wantJS)
+		}
+	}
+
+	styleCSSBytes, err := os.ReadFile(filepath.Join(outDir, "style.css"))
+	if err != nil {
+		t.Fatalf("read style.css: %v", err)
+	}
+	styleCSS := string(styleCSSBytes)
+	for _, wantCSS := range []string{
+		"background-clip: padding-box;",
+		"outline: 1px solid transparent;",
+		"drop-shadow(0 0 1px var(--card-top-glow))",
+	} {
+		if !strings.Contains(styleCSS, wantCSS) {
+			t.Errorf("style.css missing expected snippet %q", wantCSS)
 		}
 	}
 }

@@ -210,6 +210,7 @@ const state = {
   activeCard: null,
   lastFocusedEl: null,
   openedByKeyboard: false,
+  lastFullscreenExitAt: -Infinity,
 
   // PixiJS scene objects
   app: null,
@@ -329,6 +330,21 @@ function el(tag, className, text) {
   return node;
 }
 
+const MODAL_INTERACTIVE_SELECTOR = 'a, button, iframe, input, select, textarea, label, .media-player, .video-embed';
+
+function getFullscreenElement() {
+  return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
+
+function isInteractiveModalTarget(target) {
+  const node = target instanceof Element ? target : (target && target.parentElement);
+  return Boolean(node && node.closest(MODAL_INTERACTIVE_SELECTOR));
+}
+
+function shouldSuppressModalEscape() {
+  return Boolean(getFullscreenElement()) || (performance.now() - state.lastFullscreenExitAt < 300);
+}
+
 function linkEl(href, className, text) {
   const a = el('a', className, text);
   if (isSafeURL(href)) {
@@ -338,6 +354,9 @@ function linkEl(href, className, text) {
   } else {
     a.href = '#';
   }
+  a.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+  });
   return a;
 }
 
@@ -2329,7 +2348,8 @@ function relayoutScene() {
   if (!state.app) {
     return;
   }
-  if (state.modalPhase !== 'closed') {
+  const inFullscreen = Boolean(getFullscreenElement());
+  if (!inFullscreen && (state.modalPhase === 'flippingIn' || state.modalPhase === 'flippingOut')) {
     cancelCardModal(false);
   }
   const w = window.innerWidth;
@@ -2391,6 +2411,10 @@ function relayoutScene() {
       rec.btn.style.height = `${Math.round(effH)}px`;
     }
   });
+
+  if (state.modalPhase === 'open') {
+    refreshOpenModalGeometry();
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -3464,7 +3488,7 @@ function buildYouTubeVideoPlayer(videoID, title) {
   iframe.title = title ? `${title} - YouTube video player` : 'YouTube video player';
   iframe.loading = 'lazy';
   iframe.referrerPolicy = 'strict-origin-when-cross-origin';
-  iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+  iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen';
   iframe.allowFullscreen = true;
 
   wrap.appendChild(iframe);
@@ -3921,6 +3945,9 @@ function captureCardFrontDataURL(rec) {
     crop.height = Math.round(CARD_H * TEX_SCALE);
     const padPx = Math.round(CARD_PAD * TEX_SCALE);
     const ctx = crop.getContext('2d');
+    ctx.clearRect(0, 0, crop.width, crop.height);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(rec.canvas, padPx, padPx, crop.width, crop.height, 0, 0, crop.width, crop.height);
     return crop.toDataURL('image/png');
   } catch (_) {
@@ -4011,6 +4038,19 @@ function cancelCardModal(restoreFocus) {
     return;
   }
   finishModalClose(Boolean(restoreFocus));
+}
+
+function refreshOpenModalGeometry() {
+  if (state.modalPhase !== 'open' || !els.modal || !els.flipFloatWrap || !els.flipCard) {
+    return;
+  }
+  const inFullscreen = Boolean(getFullscreenElement());
+  els.modal.style.setProperty('--backdrop-progress', '1');
+  els.flipCard.style.transform = 'rotateY(180deg)';
+  els.flipCard.classList.add('is-settled');
+  els.flipFloatWrap.style.width = '';
+  els.flipFloatWrap.style.height = '';
+  els.flipFloatWrap.classList.toggle('is-floating', !isReducedMotion() && !inFullscreen);
 }
 
 function applyBackFaceBranding(deckKey, item) {
@@ -4260,6 +4300,20 @@ function bindEvents() {
     }
   }, { passive: true });
 
+  let wasFullscreen = Boolean(getFullscreenElement());
+  const onFullscreenChange = () => {
+    const active = Boolean(getFullscreenElement());
+    if (wasFullscreen && !active) {
+      state.lastFullscreenExitAt = performance.now();
+    }
+    wasFullscreen = active;
+    if (state.modalPhase === 'open') {
+      refreshOpenModalGeometry();
+    }
+  };
+  document.addEventListener('fullscreenchange', onFullscreenChange);
+  document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+
   window.addEventListener('resize', () => {
     window.clearTimeout(state.resizeTimer);
     state.resizeTimer = window.setTimeout(relayoutScene, 100);
@@ -4267,6 +4321,9 @@ function bindEvents() {
 
   if (els.modal) {
     els.modal.addEventListener('click', (ev) => {
+      if (getFullscreenElement() || isInteractiveModalTarget(ev.target)) {
+        return;
+      }
       if (ev.target === els.modal) {
         closeDetailModal();
       }
@@ -4275,14 +4332,14 @@ function bindEvents() {
 
   if (els.flipBack) {
     els.flipBack.addEventListener('click', (ev) => {
-      if (state.modalPhase !== 'open') {
+      if (state.modalPhase !== 'open' || getFullscreenElement()) {
         return;
       }
       const sel = window.getSelection && window.getSelection();
       if (sel && String(sel).trim().length > 0) {
         return;
       }
-      if (ev.target && ev.target.closest('a, button, input, select, textarea, label, .media-player, .video-embed')) {
+      if (isInteractiveModalTarget(ev.target)) {
         return;
       }
       closeDetailModal();
@@ -4317,6 +4374,9 @@ function bindEvents() {
 
   document.addEventListener('keydown', (ev) => {
     if (state.modalOpen && ev.key === 'Escape') {
+      if (shouldSuppressModalEscape()) {
+        return;
+      }
       ev.preventDefault();
       if (state.modalPhase === 'flippingIn') {
         cancelCardModal(true);

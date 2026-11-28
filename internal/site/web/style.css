@@ -723,6 +723,7 @@ button {
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   outline: 1px solid transparent;
+  background-clip: padding-box;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -730,7 +731,8 @@ button {
   transform: rotateY(0deg);
   overflow: hidden;
   pointer-events: none;
-  background: var(--base);
+  background: transparent;
+  border-radius: 6.25% / 4.46%;
   box-shadow: var(--modal-shadow);
 }
 
@@ -752,6 +754,7 @@ button {
   --card-btn-bg: var(--btn-active-bg);
   --card-btn-fg: var(--btn-active-fg);
   --card-top-bar: linear-gradient(90deg, transparent 0%, var(--mauve) 10%, var(--blue) 50%, var(--teal) 90%, transparent 100%);
+  --card-top-glow: color-mix(in srgb, var(--blue) 36%, transparent);
   transform: rotateY(180deg);
   display: flex;
   flex-direction: column;
@@ -802,6 +805,7 @@ button {
   --card-btn-bg: #feb81e;
   --card-btn-fg: #141414;
   --card-top-bar: linear-gradient(90deg, transparent 0%, #feb81e 10%, #f59e0b 90%, transparent 100%);
+  --card-top-glow: rgba(254, 184, 30, 0.36);
 }
 
 :root[data-theme="latte"] .flip-face-back[data-card-brand="linux-matters"] {
@@ -818,19 +822,22 @@ button {
   --card-btn-bg: #feb81e;
   --card-btn-fg: #141414;
   --card-top-bar: linear-gradient(90deg, transparent 0%, #feb81e 10%, #d98200 90%, transparent 100%);
+  --card-top-glow: rgba(254, 184, 30, 0.36);
 }
 
 .flip-face-back:focus {
-  outline: none;
+  outline: 1px solid transparent;
 }
 
 .flip-face-back::before {
   content: "";
   display: block;
   flex: none;
-  height: 1px;
+  height: 1.5px;
   width: 100%;
   background: var(--card-top-bar);
+  filter: drop-shadow(0 0 1px var(--card-top-glow));
+  pointer-events: none;
 }
 
 .flip-back-scroll {
