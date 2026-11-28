@@ -121,7 +121,7 @@ func (r *Renderer) RenderProjectCard(data ProjectCardData) ([]byte, error) {
 <rect x="1" y="1" width="406" height="180" rx="12" fill="url(#card-bg)" stroke="%s" stroke-width="1.5"/>
 
 <!-- Tapered 1px Catppuccin top-edge neon highlight following rx=12 corners -->
-<path d="M 1 13 A 12 12 0 0 1 13 1 L 395 1 A 12 12 0 0 1 407 13" fill="none" stroke="url(#card-top-accent)" stroke-width="1"/>
+<path d="M 1 13 A 12 12 0 0 1 13 1 L 395 1 A 12 12 0 0 1 407 13" fill="none" stroke="url(#card-top-accent)" stroke-width="1" style="fill:none"/>
 
 <!-- Staggered top-edge glint -->
 <g clip-path="url(#card-clip)">
@@ -267,7 +267,7 @@ func (r *Renderer) RenderPackageHost(data PackageHostData) ([]byte, error) {
 <rect x="1" y="1" width="196" height="76" rx="10" fill="url(#card-bg)" stroke="%s" stroke-width="1.5"/>
 
 <!-- Tapered 1px Catppuccin top-edge neon highlight following rx=10 corners -->
-<path d="M 1 11 A 10 10 0 0 1 11 1 L 187 1 A 10 10 0 0 1 197 11" fill="none" stroke="url(#host-top-accent)" stroke-width="1"/>
+<path d="M 1 11 A 10 10 0 0 1 11 1 L 187 1 A 10 10 0 0 1 197 11" fill="none" stroke="url(#host-top-accent)" stroke-width="1" style="fill:none"/>
 
 <!-- Staggered top-edge glint -->
 <g clip-path="url(#host-clip)">
