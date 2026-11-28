@@ -14,6 +14,13 @@ const ABOUT_LINES = [
   'MY PROJECTS, GAMES',
   'AND MEDIA',
 ];
+const ABOUT_LINES_NARROW = [
+  'WELCOME',
+  'CLICK THE DECKS',
+  'TO ACCESS',
+  'MY PROJECTS,',
+  'GAMES AND MEDIA',
+];
 const ABOUT_SR_TEXT = 'Welcome. Click the decks to access my projects, games and media.';
 
 const SCRABBLE_POINTS = {
@@ -2220,12 +2227,13 @@ function computeScrabbleSlots() {
   const footerReserve = 88;
   const availStageH = Math.max(220, viewportH - stageTopY - footerReserve);
 
-  const tileGapFrac = 0.11;
-  const wordGapFrac = 0.44;
-  const rowGapFrac = 0.36;
+  const lines = viewportW < 680 ? ABOUT_LINES_NARROW : ABOUT_LINES;
+  const tileGapFrac = 0.13;
+  const wordGapFrac = 1.0;
+  const rowGapFrac = 0.52;
 
   let maxLineUnits = 1;
-  for (const line of ABOUT_LINES) {
+  for (const line of lines) {
     let chars = 0;
     let spaces = 0;
     let prevNonSpace = false;
@@ -2248,25 +2256,25 @@ function computeScrabbleSlots() {
     }
   }
 
-  const totalRowUnits = ABOUT_LINES.length + (ABOUT_LINES.length - 1) * rowGapFrac;
+  const totalRowUnits = lines.length + (lines.length - 1) * rowGapFrac;
   const tileSize = Math.max(
-    13,
+    14,
     Math.min(46, Math.floor(Math.min(availW / maxLineUnits, (availStageH - 28) / totalRowUnits))),
   );
   state.layout.tileSize = tileSize;
 
-  const tileGap = Math.max(1.5, tileSize * tileGapFrac);
-  const wordGap = Math.max(5, tileSize * wordGapFrac);
-  const rowGap = Math.max(7, tileSize * rowGapFrac);
+  const tileGap = Math.max(2, tileSize * tileGapFrac);
+  const wordGap = Math.max(12, tileSize * wordGapFrac);
+  const rowGap = Math.max(9, tileSize * rowGapFrac);
 
-  const totalBlockH = ABOUT_LINES.length * tileSize + (ABOUT_LINES.length - 1) * rowGap;
+  const totalBlockH = lines.length * tileSize + (lines.length - 1) * rowGap;
   const blockTopY = stageTopY + Math.max(12, Math.round((availStageH - totalBlockH) * 0.42));
 
   const slots = [];
   let tileIdx = 0;
 
-  for (let row = 0; row < ABOUT_LINES.length; row += 1) {
-    const line = ABOUT_LINES[row];
+  for (let row = 0; row < lines.length; row += 1) {
+    const line = lines[row];
     // Measure exact row width
     let lineW = 0;
     let prevWasTile = false;
