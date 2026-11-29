@@ -3330,6 +3330,32 @@ function switchDeck(deckKey, opts) {
   }
   if (deckKey === 'blog') {
     stopActiveMediaPlayer();
+    if (state.modalPhase !== 'closed') {
+      cancelCardModal(false);
+    }
+    const targetDeck = findDeckRecord('blog');
+    if (targetDeck && !isReducedMotion()) {
+      targetDeck.pressBounce = 1;
+    }
+    if (!isReducedMotion()) {
+      if (state.cardRecords.length > 0 || state.scrabbleTiles.length > 0) {
+        state.pendingDeck = 'blog';
+        updateDeckSelectionStyles();
+        recallCurrentCards();
+        if (state.recallingCards.length > 0 || state.recallingScrabbleTiles.length > 0) {
+          return;
+        }
+        state.pendingDeck = null;
+      } else if (
+        state.recallingCards.length > 0
+        || state.recallingScrabbleTiles.length > 0
+        || state.pendingDeck === 'blog'
+      ) {
+        state.pendingDeck = 'blog';
+        updateDeckSelectionStyles();
+        return;
+      }
+    }
     window.location.assign('/blog/');
     return;
   }
@@ -3417,6 +3443,11 @@ function relayoutScene() {
 
   measureLayout();
   buildDecks(true);
+
+  if (queued === 'blog') {
+    window.location.assign('/blog/');
+    return;
+  }
 
   if (queued) {
     state.activeDeck = queued;
@@ -3640,6 +3671,10 @@ function onTick(ticker) {
     } else {
       const nextDeck = state.pendingDeck;
       state.pendingDeck = null;
+      if (nextDeck === 'blog') {
+        window.location.assign('/blog/');
+        return;
+      }
       state.activeDeck = nextDeck;
       dealDeck(nextDeck);
     }
@@ -5573,6 +5608,25 @@ function bindEvents() {
   }
 
   window.addEventListener('beforeunload', stopActiveMediaPlayer);
+
+  window.addEventListener('pageshow', (ev) => {
+    if (!ev.persisted || !state.app) {
+      return;
+    }
+    const stageEmpty = state.cardRecords.length === 0 && state.scrabbleTiles.length === 0;
+    const isRecalling = state.recallingCards.length > 0 || state.recallingScrabbleTiles.length > 0;
+    if (stageEmpty && !isRecalling) {
+      const restoreDeck = state.activeDeck && state.activeDeck !== 'blog'
+        ? state.activeDeck
+        : (normalizeDeckKey(state.data && state.data.default_deck) || 'about');
+      state.pendingDeck = null;
+      state.chainDelay = 0;
+      state.hoveredDeckKey = null;
+      state.activeDeck = restoreDeck;
+      updateDeckSelectionStyles();
+      dealDeck(restoreDeck);
+    }
+  });
 
   window.addEventListener('hashchange', () => {
     const rawHash = String(window.location.hash || '').replace(/^#/, '').trim();
