@@ -516,6 +516,7 @@ site:
 		"pixi-root",
 		"scroll-spacer",
 		"a11y-decks",
+		"blog-archive-bar",
 		"site-footer",
 		"card-modal",
 		"flip-float-wrap",
@@ -537,6 +538,11 @@ site:
 		`<h1 class="site-title">Martin Wimpress</h1>`,
 		`class="header-utility header-github-btn"`,
 		`href="https://github.com/flexiondotorg"`,
+		`class="header-utility header-search"`,
+		`action="/blog/search/"`,
+		`aria-label="Search blog posts"`,
+		`href="/blog/page/2/"`,
+		`href="/blog/"`,
 	} {
 		if !strings.Contains(indexHTML, wantHeader) {
 			t.Errorf("index.html header missing expected markup %q", wantHeader)
@@ -605,6 +611,9 @@ site:
 		"Watch on YouTube",
 		"fullscreenchange",
 		"lastFullscreenExitAt",
+		"syncDeckChrome",
+		"blog-archive-bar",
+		".header-search",
 	} {
 		if !strings.Contains(appJS, wantJS) {
 			t.Errorf("app.js missing expected snippet %q", wantJS)
@@ -623,6 +632,9 @@ site:
 		"outline: 1px solid transparent;",
 		"drop-shadow(0 0 1px var(--card-top-glow))",
 		`data-card-accent="rosewater"`,
+		".header-search",
+		".blog-archive-bar",
+		".blog-archive-pill",
 	} {
 		if !strings.Contains(styleCSS, wantCSS) {
 			t.Errorf("style.css missing expected snippet %q", wantCSS)

@@ -349,6 +349,9 @@ const els = {
   a11yDecks: document.getElementById('a11y-decks'),
   a11yCards: document.getElementById('a11y-cards'),
   liveStatus: document.getElementById('live-status'),
+  headerGithubBtn: document.querySelector('.header-github-btn'),
+  headerSearch: document.querySelector('.header-search'),
+  blogArchiveBar: document.getElementById('blog-archive-bar'),
   modal: document.getElementById('card-modal'),
   flipFloatWrap: document.getElementById('flip-float-wrap'),
   flipScene: document.getElementById('flip-scene'),
@@ -2969,6 +2972,8 @@ function dealDeck(deckKey) {
     return;
   }
 
+  syncDeckChrome();
+
   if (deckKey === 'about') {
     dealScrabbleAbout();
     return;
@@ -3259,10 +3264,25 @@ function syncNavDeckState(deckKey) {
   }
 }
 
+function syncDeckChrome() {
+  const isBlogSelected = effectiveDeckKey() === 'blog';
+  if (els.headerSearch) {
+    els.headerSearch.hidden = !isBlogSelected;
+  }
+  if (els.headerGithubBtn) {
+    els.headerGithubBtn.hidden = isBlogSelected;
+  }
+  if (els.blogArchiveBar) {
+    const showArchiveBar = state.activeDeck === 'blog' && (!state.pendingDeck || state.pendingDeck === 'blog');
+    els.blogArchiveBar.hidden = !showArchiveBar;
+  }
+}
+
 function updateDeckSelectionStyles() {
   const p = palette();
   const selectedKey = effectiveDeckKey();
   syncNavDeckState(selectedKey);
+  syncDeckChrome();
   for (const drec of state.deckRecords) {
     const isSelected = drec.deck.key === selectedKey;
     redrawDeckRecordTextures(drec, p);
@@ -5626,6 +5646,7 @@ async function bootstrap(data) {
   state.activeDeck = resolveInitialDeck(data);
 
   syncNavDeckState(state.activeDeck);
+  syncDeckChrome();
   syncThemeControls();
   bindEvents();
 

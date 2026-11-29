@@ -126,7 +126,8 @@ a:hover {
   color: var(--accent-text);
 }
 
-button {
+button,
+input {
   font: inherit;
   color: inherit;
 }
@@ -274,7 +275,7 @@ button {
   gap: 10px 14px;
 }
 
-.header-utility.header-github-btn {
+.header-utility {
   width: 184px;
   height: 36px;
   border-radius: 999px;
@@ -282,21 +283,67 @@ button {
   background: var(--switch-bg);
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   gap: 8px;
   padding: 0 12px;
+  box-sizing: border-box;
+  transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
+}
+
+.header-utility[hidden] {
+  display: none;
+}
+
+.header-utility.header-github-btn {
+  justify-content: center;
   color: var(--text);
   font-family: var(--font-sans);
   font-size: 0.86rem;
   font-weight: 600;
   text-decoration: none;
-  box-sizing: border-box;
-  transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
 }
 
 .header-utility.header-github-btn:hover {
   border-color: var(--accent-text);
   color: var(--accent-text);
+}
+
+.header-search:focus-within {
+  border-color: var(--accent-text);
+}
+
+.header-search:has(input:focus-visible) {
+  outline: 2.5px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+.header-search-icon {
+  display: block;
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--muted-text);
+  pointer-events: none;
+}
+
+.header-search input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
+  line-height: 1.2;
+}
+
+.header-search input::placeholder {
+  color: var(--muted-text);
+}
+
+.header-search input:focus {
+  outline: none;
 }
 
 .utility-glyph {
@@ -396,6 +443,53 @@ button {
 .a11y-card-btn:focus-visible {
   outline: 3px solid var(--accent-text);
   outline-offset: 4px;
+}
+
+/* Understated archive bar beneath dealt Blog cards */
+.blog-archive-bar {
+  position: relative;
+  z-index: 2;
+  width: min(1320px, 100%);
+  margin: 0 auto;
+  padding: 4px 24px 28px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 14px;
+  pointer-events: none;
+}
+
+.blog-archive-bar[hidden] {
+  display: none;
+}
+
+.blog-archive-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--control-border);
+  background: var(--switch-bg);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  pointer-events: auto;
+  transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
+}
+
+.blog-archive-pill:hover {
+  border-color: var(--accent-text);
+  background: var(--surface0);
+  color: var(--accent-text);
+  transform: translateY(-1px);
 }
 
 /* Subtle tabletop footer pinned at page bottom */
@@ -1575,14 +1669,25 @@ a.detail-stat.is-fresh:hover {
     gap: 8px 12px;
   }
 
-  .header-utility.header-github-btn {
+  .header-utility {
     width: auto;
     flex: 1 1 140px;
+    min-width: 132px;
     max-width: 184px;
   }
 }
 
 @media (max-width: 640px) {
+  .blog-archive-bar {
+    padding: 4px 14px 22px;
+    gap: 8px 10px;
+  }
+
+  .blog-archive-pill {
+    font-size: 0.84rem;
+    padding: 0 14px;
+  }
+
   .modal-backdrop {
     padding: 12px;
   }
@@ -1620,8 +1725,9 @@ a.detail-stat.is-fresh:hover {
     gap: 8px;
   }
 
-  .header-utility.header-github-btn {
+  .header-utility {
     flex: 1 1 auto;
+    min-width: 132px;
     max-width: none;
   }
 }
@@ -1629,7 +1735,8 @@ a.detail-stat.is-fresh:hover {
 /* Silent OS reduced-motion support */
 @media (prefers-reduced-motion: reduce) {
   .skip-link,
-  .header-utility.header-github-btn,
+  .header-utility,
+  .blog-archive-pill,
   .theme-opt,
   .modal-art-link,
   .modal-close,
@@ -1647,6 +1754,7 @@ a.detail-stat.is-fresh:hover {
     animation: none;
   }
 
+  .blog-archive-pill:hover,
   .modal-art-link:hover,
   .host-tile:hover,
   .player-play-btn:hover {

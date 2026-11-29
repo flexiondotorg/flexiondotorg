@@ -62,6 +62,14 @@
             <span>GitHub</span>
           </a>
 
+          <form class="header-utility header-search" action="/blog/search/" method="get" role="search" hidden>
+            <svg class="header-search-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="search" name="q" placeholder="Search posts…" aria-label="Search blog posts">
+          </form>
+
           <div class="theme-switch" role="group" aria-label="Colour theme">
             <button type="button" class="theme-opt" id="btn-theme-system" data-theme-mode="system" aria-label="System colour theme" aria-pressed="true" title="System theme">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -102,6 +110,11 @@
           <div id="a11y-cards" class="a11y-cards" role="region" aria-label="Active deck cards"></div>
         </div>
       </div>
+
+      <nav id="blog-archive-bar" class="blog-archive-bar" aria-label="Blog archive" hidden>
+        <a class="blog-archive-pill" href="/blog/page/2/">Older posts →</a>
+        <a class="blog-archive-pill" href="/blog/">All posts &amp; tags →</a>
+      </nav>
 
       <noscript>
         <section class="noscript-fallback">
