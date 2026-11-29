@@ -1185,25 +1185,31 @@ function drawBioHeroCardToCanvas(ctx, item, p, artwork) {
 
   ctx.restore();
 
-  // Outer neutral card edge
+  // Outer crisp 1.5px border (exact match to all other cards)
   roundedRectPath(ctx, 0.75, 0.75, CARD_W - 1.5, CARD_H - 1.5, CARD_RADIUS);
-  ctx.strokeStyle = p.cardStroke;
-  ctx.lineWidth = 1.25;
+  ctx.strokeStyle = p.surface1;
+  ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  // Feathered top neon arc
-  ctx.save();
+  // Tapered Catppuccin top-edge highlight with baked optical feather following CARD_RADIUS corners
+  const topGrad = ctx.createLinearGradient(0.75, 0, CARD_W - 0.75, 0);
+  topGrad.addColorStop(0, hexToRgba(p.mauve, 0));
+  topGrad.addColorStop(0.1, p.mauve);
+  topGrad.addColorStop(0.5, p.blue);
+  topGrad.addColorStop(0.9, p.teal);
+  topGrad.addColorStop(1, hexToRgba(p.teal, 0));
   ctx.beginPath();
-  ctx.moveTo(0.75, CARD_RADIUS + 4);
-  ctx.arcTo(0.75, 0.75, CARD_RADIUS + 4, 0.75, CARD_RADIUS);
-  ctx.lineTo(CARD_W - CARD_RADIUS - 4, 0.75);
-  ctx.arcTo(CARD_W - 0.75, 0.75, CARD_W - 0.75, CARD_RADIUS + 4, CARD_RADIUS);
-  ctx.strokeStyle = accent;
-  ctx.globalAlpha = p.name === 'latte' ? 0.24 : 0.28;
-  ctx.lineWidth = 2.4;
+  ctx.moveTo(0.75, 0.75 + CARD_RADIUS);
+  ctx.arcTo(0.75, 0.75, 0.75 + CARD_RADIUS, 0.75, CARD_RADIUS);
+  ctx.lineTo(CARD_W - 0.75 - CARD_RADIUS, 0.75);
+  ctx.arcTo(CARD_W - 0.75, 0.75, CARD_W - 0.75, 0.75 + CARD_RADIUS, CARD_RADIUS);
+  ctx.strokeStyle = topGrad;
   ctx.lineCap = 'round';
+  ctx.save();
+  ctx.globalAlpha = 0.32;
+  ctx.lineWidth = 2.4;
   ctx.stroke();
-  ctx.globalAlpha = p.name === 'latte' ? 0.82 : 0.92;
+  ctx.globalAlpha = 0.95;
   ctx.lineWidth = 1.2;
   ctx.stroke();
   ctx.restore();
@@ -6217,7 +6223,7 @@ function buildModalContent(deckKey, item) {
 
   let primaryURL = '';
   if (deckKey === 'about') {
-    primaryURL = item.url && isSafeURL(item.url) ? item.url : '';
+    primaryURL = '';
   } else if (deckKey === 'projects') {
     primaryURL = (item.homepage && isSafeURL(item.homepage))
       ? item.homepage
@@ -6270,17 +6276,6 @@ function buildModalContent(deckKey, item) {
       ),
     );
     scroll.appendChild(explainer);
-
-    const actions = el('div', 'detail-actions');
-    if (profile.github_url && isSafeURL(profile.github_url)) {
-      actions.appendChild(actionLinkWithIcon(profile.github_url, 'action-btn is-primary', 'github', 'GitHub'));
-    }
-    if (profile.sponsors_url && isSafeURL(profile.sponsors_url)) {
-      actions.appendChild(actionLinkWithIcon(profile.sponsors_url, 'action-btn', 'heart', 'Sponsor'));
-    }
-    if (actions.childElementCount > 0) {
-      scroll.appendChild(actions);
-    }
   } else if (deckKey === 'projects') {
     if (item.description) {
       scroll.appendChild(el('p', 'modal-desc', item.description));
