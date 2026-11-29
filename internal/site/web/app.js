@@ -77,7 +77,7 @@ function buildMiniScrabbleBoard(words) {
   return tiles;
 }
 
-// 7 verified off-centre 7 x 7 miniature Scrabble boards (intersection cells deduplicated).
+// 14 verified off-centre 7 x 7 miniature Scrabble boards (intersection cells deduplicated).
 const MINI_SCRABBLE_BOARDS = [
   // Board 1: SOURCE x OPEN x CODE (12 tiles)
   buildMiniScrabbleBoard([
@@ -91,11 +91,11 @@ const MINI_SCRABBLE_BOARDS = [
     { word: 'FOSS', col: 5, row: 0, dir: 'v' },
     { word: 'NIXOS', col: 1, row: 3, dir: 'h' },
   ]),
-  // Board 3: SHELL x LINUX x KERNEL (14 unique tiles)
+  // Board 3: CONSOLE x SHELL x LINUX (15 tiles)
   buildMiniScrabbleBoard([
-    { word: 'SHELL', col: 0, row: 0, dir: 'v' },
-    { word: 'LINUX', col: 0, row: 3, dir: 'h' },
-    { word: 'KERNEL', col: 2, row: 0, dir: 'v' },
+    { word: 'CONSOLE', col: 0, row: 2, dir: 'h' },
+    { word: 'SHELL', col: 3, row: 2, dir: 'v' },
+    { word: 'LINUX', col: 5, row: 2, dir: 'v' },
   ]),
   // Board 4: INDIE x GAME x DEV (10 tiles)
   buildMiniScrabbleBoard([
@@ -120,6 +120,48 @@ const MINI_SCRABBLE_BOARDS = [
     { word: 'PATCH', col: 3, row: 0, dir: 'v' },
     { word: 'SHIP', col: 0, row: 0, dir: 'h' },
     { word: 'HACK', col: 3, row: 4, dir: 'h' },
+  ]),
+  // Board 8: RELEASE x BUILD x TAG (13 tiles)
+  buildMiniScrabbleBoard([
+    { word: 'RELEASE', col: 0, row: 4, dir: 'h' },
+    { word: 'BUILD', col: 2, row: 1, dir: 'v' },
+    { word: 'TAG', col: 4, row: 3, dir: 'v' },
+  ]),
+  // Board 9: BRANCH x MERGE x CLONE (14 tiles)
+  buildMiniScrabbleBoard([
+    { word: 'BRANCH', col: 1, row: 2, dir: 'h' },
+    { word: 'MERGE', col: 2, row: 0, dir: 'v' },
+    { word: 'CLONE', col: 5, row: 2, dir: 'v' },
+  ]),
+  // Board 10: DISTRO x LINUX x ISO (12 tiles)
+  buildMiniScrabbleBoard([
+    { word: 'DISTRO', col: 2, row: 0, dir: 'v' },
+    { word: 'LINUX', col: 1, row: 1, dir: 'h' },
+    { word: 'ISO', col: 0, row: 5, dir: 'h' },
+  ]),
+  // Board 11: SOCKET x DAEMON x PORT (14 tiles)
+  buildMiniScrabbleBoard([
+    { word: 'SOCKET', col: 0, row: 2, dir: 'h' },
+    { word: 'DAEMON', col: 4, row: 0, dir: 'v' },
+    { word: 'PORT', col: 3, row: 4, dir: 'h' },
+  ]),
+  // Board 12: KERNEL x PIPE x UNIX (12 tiles)
+  buildMiniScrabbleBoard([
+    { word: 'KERNEL', col: 0, row: 4, dir: 'h' },
+    { word: 'PIPE', col: 4, row: 1, dir: 'v' },
+    { word: 'UNIX', col: 2, row: 2, dir: 'h' },
+  ]),
+  // Board 13: SCRIPT x BASH x CURL x PIPE (15 tiles)
+  buildMiniScrabbleBoard([
+    { word: 'SCRIPT', col: 2, row: 0, dir: 'v' },
+    { word: 'BASH', col: 0, row: 0, dir: 'h' },
+    { word: 'CURL', col: 0, row: 2, dir: 'h' },
+    { word: 'PIPE', col: 2, row: 4, dir: 'h' },
+  ]),
+  // Board 14: REBOOT x SUDO (9 tiles)
+  buildMiniScrabbleBoard([
+    { word: 'REBOOT', col: 0, row: 3, dir: 'h' },
+    { word: 'SUDO', col: 3, row: 0, dir: 'v' },
   ]),
 ];
 
