@@ -52,6 +52,76 @@ const SCRABBLE_TILE_RADIUS = 9;
 const SCRABBLE_DEAL_STAGGER_SEC = 0.014;
 const SCRABBLE_RECALL_STAGGER_SEC = 0.005;
 const SCRABBLE_RECALL_FLIGHT_SEC = 0.27;
+const MINI_EMPTY_TOTAL_SEC = 0.55;
+const MINI_EMPTY_TILE_DUR = 0.16;
+const MINI_EMPTY_LIFT_PX = 6;
+const MINI_POPULATE_LEAD_SEC = 0.14;
+const MINI_POPULATE_TOTAL_SEC = 0.50;
+const MINI_POPULATE_TILE_DUR = 0.18;
+
+function buildMiniScrabbleBoard(words) {
+  const seen = new Set();
+  const tiles = [];
+  for (const entry of words) {
+    for (let i = 0; i < entry.word.length; i += 1) {
+      const col = entry.dir === 'h' ? entry.col + i : entry.col;
+      const row = entry.dir === 'v' ? entry.row + i : entry.row;
+      const key = `${col},${row}`;
+      if (seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+      tiles.push({ col, row, ch: entry.word[i] });
+    }
+  }
+  return tiles;
+}
+
+// 7 verified off-centre 7 x 7 miniature Scrabble boards (intersection cells deduplicated).
+const MINI_SCRABBLE_BOARDS = [
+  // Board 1: SOURCE x OPEN x CODE (12 tiles)
+  buildMiniScrabbleBoard([
+    { word: 'SOURCE', col: 1, row: 0, dir: 'v' },
+    { word: 'OPEN', col: 1, row: 1, dir: 'h' },
+    { word: 'CODE', col: 1, row: 4, dir: 'h' },
+  ]),
+  // Board 2: DEVELOP x FOSS x NIXOS (14 tiles)
+  buildMiniScrabbleBoard([
+    { word: 'DEVELOP', col: 0, row: 1, dir: 'h' },
+    { word: 'FOSS', col: 5, row: 0, dir: 'v' },
+    { word: 'NIXOS', col: 1, row: 3, dir: 'h' },
+  ]),
+  // Board 3: SHELL x LINUX x KERNEL (14 unique tiles)
+  buildMiniScrabbleBoard([
+    { word: 'SHELL', col: 0, row: 0, dir: 'v' },
+    { word: 'LINUX', col: 0, row: 3, dir: 'h' },
+    { word: 'KERNEL', col: 2, row: 0, dir: 'v' },
+  ]),
+  // Board 4: INDIE x GAME x DEV (10 tiles)
+  buildMiniScrabbleBoard([
+    { word: 'INDIE', col: 4, row: 1, dir: 'v' },
+    { word: 'GAME', col: 1, row: 5, dir: 'h' },
+    { word: 'DEV', col: 4, row: 3, dir: 'h' },
+  ]),
+  // Board 5: PODCAST x HOST x COMMIT (15 tiles)
+  buildMiniScrabbleBoard([
+    { word: 'PODCAST', col: 0, row: 1, dir: 'h' },
+    { word: 'HOST', col: 1, row: 0, dir: 'v' },
+    { word: 'COMMIT', col: 3, row: 1, dir: 'v' },
+  ]),
+  // Board 6: ARCADE x RETRO x PLAYER (15 tiles)
+  buildMiniScrabbleBoard([
+    { word: 'ARCADE', col: 4, row: 0, dir: 'v' },
+    { word: 'RETRO', col: 1, row: 1, dir: 'h' },
+    { word: 'PLAYER', col: 0, row: 5, dir: 'h' },
+  ]),
+  // Board 7: PATCH x SHIP x HACK (11 tiles)
+  buildMiniScrabbleBoard([
+    { word: 'PATCH', col: 3, row: 0, dir: 'v' },
+    { word: 'SHIP', col: 0, row: 0, dir: 'h' },
+    { word: 'HACK', col: 3, row: 4, dir: 'h' },
+  ]),
+];
 
 // Portrait 5:7 Top Trumps playing-card geometry (logical px, baked at 2x).
 const CARD_W = 224;
@@ -285,6 +355,7 @@ const state = {
   scrabbleTiles: [],
   recallingScrabbleTiles: [],
   scrabbleTexCache: new Map(),
+  miniBoardIdx: Math.floor(Math.random() * MINI_SCRABBLE_BOARDS.length),
   pendingDeck: null,
   chainDelay: 0,
   particles: [],
@@ -1153,16 +1224,22 @@ const MINI_BOARD_BONUSES = {
   '3,3': 'star',
 };
 
-const MINI_BOARD_TILES = [
-  { col: 1, row: 3, ch: 'A' },
-  { col: 2, row: 3, ch: 'B' },
-  { col: 3, row: 3, ch: 'O' },
-  { col: 4, row: 3, ch: 'U' },
-  { col: 5, row: 3, ch: 'T' },
-  { col: 3, row: 2, ch: 'H' },
-  { col: 3, row: 4, ch: 'M' },
-  { col: 3, row: 5, ch: 'E' },
-];
+function computeMiniBoardGrid(w, h) {
+  const padX = w < 74 ? 5 : 8;
+  const gridSize = Math.min(w - padX * 2, Math.floor(h * 0.62));
+  const cell = gridSize / 7;
+  const gx = (w - gridSize) / 2;
+  const gy = w < 74 ? 9 : 12;
+  return { gridSize, cell, gx, gy };
+}
+
+function pickNextMiniBoardIdx() {
+  const count = MINI_SCRABBLE_BOARDS.length;
+  if (count <= 1) {
+    return 0;
+  }
+  return (state.miniBoardIdx + 1 + Math.floor(Math.random() * (count - 1))) % count;
+}
 
 function buildScrabbleTileTexture(ch, p) {
   const { canvas, ctx } = createCanvas(SCRABBLE_TEX_SIZE, SCRABBLE_TEX_SIZE);
@@ -1262,7 +1339,7 @@ function getScrabbleTileTexture(ch, p) {
   return tex;
 }
 
-function drawScrabbleDockCanvas(canvas, deck, isHighlighted, withTiles, w, h, p) {
+function drawScrabbleDockCanvas(canvas, deck, isHighlighted, isStacked, w, h, p) {
   const ctx = canvas.getContext('2d');
   ctx.save();
   ctx.setTransform(TEX_SCALE, 0, 0, TEX_SCALE, 0, 0);
@@ -1276,7 +1353,7 @@ function drawScrabbleDockCanvas(canvas, deck, isHighlighted, withTiles, w, h, p)
   // Outer card-footprint miniature Scrabble board casing
   ctx.save();
   roundedRectPath(ctx, 1, 1, w - 2, h - 2, radius);
-  if (withTiles) {
+  if (isStacked) {
     ctx.fillStyle = boardSurface;
   } else {
     ctx.fillStyle = isLatte ? 'rgba(230, 233, 239, 0.68)' : 'rgba(30, 30, 46, 0.72)';
@@ -1290,16 +1367,12 @@ function drawScrabbleDockCanvas(canvas, deck, isHighlighted, withTiles, w, h, p)
   topGrad.addColorStop(0.55, p.peach);
   topGrad.addColorStop(1, p.teal);
   ctx.fillStyle = topGrad;
-  ctx.globalAlpha = withTiles ? 1 : 0.72;
+  ctx.globalAlpha = isStacked ? 1 : 0.72;
   ctx.fillRect(0, 0, w, isHighlighted ? 4 : 3);
   ctx.globalAlpha = 1;
 
-  // 7x7 miniature Scrabble board grid
-  const padX = w < 74 ? 5 : 8;
-  const gridSize = Math.min(w - padX * 2, Math.floor(h * 0.62));
-  const cell = gridSize / 7;
-  const gx = (w - gridSize) / 2;
-  const gy = w < 74 ? 9 : 12;
+  // Empty 7x7 miniature Scrabble board grid (child PIXI.Sprites render the live tiles)
+  const { gridSize, cell, gx, gy } = computeMiniBoardGrid(w, h);
 
   roundedRectPath(ctx, gx - 1.5, gy - 1.5, gridSize + 3, gridSize + 3, 4);
   ctx.fillStyle = isLatte ? '#dce0e8' : '#181825';
@@ -1341,45 +1414,14 @@ function drawScrabbleDockCanvas(canvas, deck, isHighlighted, withTiles, w, h, p)
     ctx.stroke();
   }
 
-  // Centre star pip visible when board is empty
-  if (!withTiles) {
-    ctx.fillStyle = acc;
-    ctx.globalAlpha = 0.85;
-    ctx.font = `700 ${Math.max(7, Math.round(cell * 0.72))}px ${FONT_SANS}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('★', gx + 3.5 * cell, gy + 3.5 * cell + 0.5);
-    ctx.globalAlpha = 1;
-  }
-
-  // Miniature ivory Scrabble tiles snapped into intersecting ABOUT x HOME crossword
-  if (withTiles) {
-    const inset = Math.max(0.4, cell * 0.06);
-    const ts = cell - inset * 2;
-    const tr = Math.max(1.4, ts * 0.18);
-    const bevel = Math.max(1.2, ts * 0.14);
-    for (const tile of MINI_BOARD_TILES) {
-      const tx = gx + tile.col * cell + inset;
-      const ty = gy + tile.row * cell + inset;
-
-      // Mini warm peach bevel
-      roundedRectPath(ctx, tx, ty, ts, ts, tr);
-      ctx.fillStyle = '#fab387';
-      ctx.fill();
-
-      // Mini ivory Rosewater face
-      roundedRectPath(ctx, tx, ty, ts, ts - bevel, tr);
-      ctx.fillStyle = '#f5e0dc';
-      ctx.fill();
-
-      // Crisp miniature letter
-      ctx.fillStyle = '#1e1e2e';
-      ctx.font = `700 ${Math.max(5.5, ts * 0.68)}px ${FONT_SANS}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(tile.ch, tx + ts / 2, ty + (ts - bevel) / 2 + 0.4);
-    }
-  }
+  // Centre star pip on the empty grid (covered whenever a tile sits at (3,3))
+  ctx.fillStyle = acc;
+  ctx.globalAlpha = isStacked ? 0.72 : 0.85;
+  ctx.font = `700 ${Math.max(7, Math.round(cell * 0.72))}px ${FONT_SANS}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('★', gx + 3.5 * cell, gy + 3.5 * cell + 0.5);
+  ctx.globalAlpha = 1;
 
   // Board frame rim
   roundedRectPath(ctx, gx - 1.5, gy - 1.5, gridSize + 3, gridSize + 3, 4);
@@ -1402,7 +1444,7 @@ function drawScrabbleDockCanvas(canvas, deck, isHighlighted, withTiles, w, h, p)
 
   // Outer lifted border (dashed when dealt out, solid when stacked)
   roundedRectPath(ctx, 1, 1, w - 2, h - 2, radius);
-  if (!withTiles) {
+  if (!isStacked) {
     ctx.save();
     ctx.setLineDash([6, 4]);
     ctx.strokeStyle = isHighlighted ? acc : p.surface1;
@@ -1417,6 +1459,213 @@ function drawScrabbleDockCanvas(canvas, deck, isHighlighted, withTiles, w, h, p)
   }
 
   ctx.restore();
+}
+
+function clearMiniBoardSprites(miniBoard) {
+  if (!miniBoard) {
+    return;
+  }
+  while (miniBoard.tiles.length > 0) {
+    const entry = miniBoard.tiles.pop();
+    // Shared cached letter textures stay alive in state.scrabbleTexCache.
+    entry.sprite.destroy();
+  }
+}
+
+function rebuildMiniBoardSprites(drec, p, initialMode) {
+  if (!drec || !drec.miniBoard) {
+    return;
+  }
+  const miniBoard = drec.miniBoard;
+  clearMiniBoardSprites(miniBoard);
+
+  const { deckW, deckH } = state.layout;
+  const { cell, gx, gy } = computeMiniBoardGrid(deckW, deckH);
+  const inset = Math.max(0.4, cell * 0.05);
+  const baseScale = (cell - inset * 2) / SCRABBLE_TEX_BASE;
+  const board = MINI_SCRABBLE_BOARDS[state.miniBoardIdx] || MINI_SCRABBLE_BOARDS[0];
+  const showNow = initialMode === 'shown';
+
+  for (let i = 0; i < board.length; i += 1) {
+    const spec = board[i];
+    const tex = getScrabbleTileTexture(spec.ch, p);
+    const sprite = new PIXI.Sprite(tex);
+    sprite.anchor.set(0.5);
+
+    const baseX = gx + (spec.col + 0.5) * cell - deckW / 2;
+    const baseY = gy + (spec.row + 0.5) * cell - deckH / 2;
+
+    sprite.position.set(baseX, baseY);
+    sprite.scale.set(showNow ? baseScale : 0);
+    sprite.alpha = showNow ? 1 : 0;
+    sprite.visible = showNow;
+    miniBoard.container.addChild(sprite);
+
+    miniBoard.tiles.push({
+      sprite,
+      col: spec.col,
+      row: spec.row,
+      ch: spec.ch,
+      baseX,
+      baseY,
+      baseScale,
+      startScale: baseScale,
+      startAlpha: 1,
+      delay: 0,
+      dur: MINI_EMPTY_TILE_DUR,
+    });
+  }
+
+  miniBoard.mode = showNow ? 'shown' : 'hidden';
+  miniBoard.elapsed = 0;
+}
+
+function snapMiniBoard(drec, shown) {
+  if (!drec || !drec.miniBoard) {
+    return;
+  }
+  const miniBoard = drec.miniBoard;
+  miniBoard.mode = shown ? 'shown' : 'hidden';
+  miniBoard.elapsed = 0;
+  for (const tile of miniBoard.tiles) {
+    tile.sprite.position.set(tile.baseX, tile.baseY);
+    tile.sprite.scale.set(shown ? tile.baseScale : 0);
+    tile.sprite.alpha = shown ? 1 : 0;
+    tile.sprite.visible = shown;
+  }
+}
+
+function configureMiniBoardPopulateTimings(miniBoard) {
+  const n = miniBoard.tiles.length;
+  const staggerSpan = Math.max(0, MINI_POPULATE_TOTAL_SEC - MINI_POPULATE_TILE_DUR);
+  for (let i = 0; i < n; i += 1) {
+    const tile = miniBoard.tiles[i];
+    tile.delay = MINI_POPULATE_LEAD_SEC + (n > 1 ? (i / (n - 1)) * staggerSpan : 0);
+    tile.dur = MINI_POPULATE_TILE_DUR;
+  }
+  miniBoard.mode = 'populating';
+  miniBoard.elapsed = 0;
+}
+
+function startMiniBoardEmpty(drec, reduced) {
+  if (!drec || !drec.miniBoard) {
+    return;
+  }
+  if (reduced) {
+    snapMiniBoard(drec, false);
+    return;
+  }
+  const miniBoard = drec.miniBoard;
+  const n = miniBoard.tiles.length;
+  if (n === 0) {
+    miniBoard.mode = 'hidden';
+    return;
+  }
+  const staggerSpan = Math.max(0, MINI_EMPTY_TOTAL_SEC - MINI_EMPTY_TILE_DUR);
+  for (let i = 0; i < n; i += 1) {
+    const tile = miniBoard.tiles[i];
+    tile.startScale = tile.sprite.visible ? (tile.sprite.scale.x || tile.baseScale) : 0;
+    tile.startAlpha = tile.sprite.visible ? tile.sprite.alpha : 0;
+    tile.delay = n > 1 ? (i / (n - 1)) * staggerSpan : 0;
+    tile.dur = MINI_EMPTY_TILE_DUR;
+  }
+  miniBoard.mode = 'emptying';
+  miniBoard.elapsed = 0;
+}
+
+function startMiniBoardPopulate(drec, reduced) {
+  if (!drec || !drec.miniBoard) {
+    return;
+  }
+  state.miniBoardIdx = pickNextMiniBoardIdx();
+  const p = palette();
+  if (reduced) {
+    rebuildMiniBoardSprites(drec, p, 'shown');
+    return;
+  }
+  rebuildMiniBoardSprites(drec, p, 'hidden');
+  configureMiniBoardPopulateTimings(drec.miniBoard);
+}
+
+function updateMiniBoard(drec, dt, reduced) {
+  const miniBoard = drec && drec.miniBoard;
+  if (!miniBoard || miniBoard.mode === 'shown' || miniBoard.mode === 'hidden') {
+    return;
+  }
+  if (reduced) {
+    snapMiniBoard(drec, miniBoard.mode === 'populating');
+    return;
+  }
+
+  miniBoard.elapsed += dt;
+  let allDone = true;
+
+  if (miniBoard.mode === 'emptying') {
+    for (const tile of miniBoard.tiles) {
+      if (tile.startAlpha <= 0 || tile.startScale <= 0) {
+        tile.sprite.visible = false;
+        tile.sprite.alpha = 0;
+        tile.sprite.scale.set(0);
+        continue;
+      }
+      const raw = (miniBoard.elapsed - tile.delay) / tile.dur;
+      if (raw <= 0) {
+        allDone = false;
+        continue;
+      }
+      if (raw >= 1) {
+        tile.sprite.visible = false;
+        tile.sprite.alpha = 0;
+        tile.sprite.scale.set(0);
+        continue;
+      }
+      allDone = false;
+      const lift = (1 - (1 - raw) * (1 - raw)) * MINI_EMPTY_LIFT_PX;
+      const scaleFrac = 1 - raw * raw;
+      tile.sprite.visible = true;
+      tile.sprite.position.set(tile.baseX, tile.baseY - lift);
+      tile.sprite.scale.set(tile.startScale * scaleFrac);
+      tile.sprite.alpha = tile.startAlpha * (1 - raw);
+    }
+    if (allDone) {
+      snapMiniBoard(drec, false);
+    }
+  } else if (miniBoard.mode === 'populating') {
+    for (const tile of miniBoard.tiles) {
+      const raw = (miniBoard.elapsed - tile.delay) / tile.dur;
+      if (raw <= 0) {
+        allDone = false;
+        tile.sprite.visible = false;
+        tile.sprite.alpha = 0;
+        tile.sprite.scale.set(0);
+        continue;
+      }
+      if (raw >= 1) {
+        tile.sprite.visible = true;
+        tile.sprite.position.set(tile.baseX, tile.baseY);
+        tile.sprite.scale.set(tile.baseScale);
+        tile.sprite.alpha = 1;
+        continue;
+      }
+      allDone = false;
+      let scaleMul;
+      if (raw < 0.65) {
+        scaleMul = 1.15 * easeOutCubic(raw / 0.65);
+      } else {
+        const p2 = (raw - 0.65) / 0.35;
+        const smooth = p2 * p2 * (3 - 2 * p2);
+        scaleMul = 1.15 - 0.15 * smooth;
+      }
+      const drop = (1 - easeOutCubic(raw)) * 3;
+      tile.sprite.visible = true;
+      tile.sprite.position.set(tile.baseX, tile.baseY - drop);
+      tile.sprite.scale.set(tile.baseScale * scaleMul);
+      tile.sprite.alpha = Math.min(1, raw / 0.35);
+    }
+    if (allDone) {
+      snapMiniBoard(drec, true);
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1807,6 +2056,16 @@ function syncDeckVisual(drec, p, dt, snap) {
     }
   }
 
+  if (drec.miniBoard) {
+    if (hasCards) {
+      drec.miniBoard.container.position.copyFrom(drec.topCardGroup.position);
+      drec.miniBoard.container.scale.copyFrom(drec.topCardGroup.scale);
+    } else {
+      drec.miniBoard.container.position.set(0, 0);
+      drec.miniBoard.container.scale.set(1);
+    }
+  }
+
   if (drec.shadowSprite) {
     drec.shadowSprite.alpha = hasCards ? p.shadowAlpha * 0.85 * (0.42 + 0.58 * ratio) : 0;
     drec.shadowSprite.y = 5 + drec.visualLift * 0.35;
@@ -1843,6 +2102,12 @@ function refreshPixiForTheme() {
     if (!tile.destroyed) {
       tile.tileSprite.texture = getScrabbleTileTexture(tile.ch, p);
       tile.shadowSprite.alpha = p.shadowAlpha * 0.78;
+    }
+  }
+  const aboutDeck = findDeckRecord('about');
+  if (aboutDeck && aboutDeck.miniBoard) {
+    for (const mini of aboutDeck.miniBoard.tiles) {
+      mini.sprite.texture = getScrabbleTileTexture(mini.ch, p);
     }
   }
   for (const tex of oldScrabbleTextures) {
@@ -1911,9 +2176,13 @@ function buildDecks(preserveCounts) {
   }
 
   const prevCounts = new Map();
+  let prevMiniState = null;
   if (preserveCounts) {
     for (const old of state.deckRecords) {
       prevCounts.set(old.deck.key, old.remainingCount);
+      if (old.miniBoard) {
+        prevMiniState = { mode: old.miniBoard.mode, elapsed: old.miniBoard.elapsed };
+      }
     }
   }
 
@@ -2016,6 +2285,18 @@ function buildDecks(preserveCounts) {
     }
     container.addChild(topCardGroup);
 
+    let miniBoard = null;
+    if (deck.isScrabble) {
+      const miniTilesContainer = new PIXI.Container();
+      container.addChild(miniTilesContainer);
+      miniBoard = {
+        container: miniTilesContainer,
+        mode: 'shown',
+        elapsed: 0,
+        tiles: [],
+      };
+    }
+
     state.decksLayer.addChild(container);
 
     const btnLabel = deck.isScrabble
@@ -2069,6 +2350,7 @@ function buildDecks(preserveCounts) {
       topCardGroup,
       topCardSprite,
       countText,
+      miniBoard,
       stackGroup,
       stackSlices,
       container,
@@ -2082,6 +2364,27 @@ function buildDecks(preserveCounts) {
       catchBump: 0,
       rot: (idx - (DECKS.length - 1) / 2) * 0.018,
     };
+    if (drec.miniBoard) {
+      const reduced = isReducedMotion();
+      if (!preserveCounts || !prevMiniState) {
+        rebuildMiniBoardSprites(drec, p, 'shown');
+      } else if (reduced) {
+        const show = prevMiniState.mode === 'shown' || prevMiniState.mode === 'populating';
+        rebuildMiniBoardSprites(drec, p, show ? 'shown' : 'hidden');
+      } else if (prevMiniState.mode === 'emptying') {
+        rebuildMiniBoardSprites(drec, p, 'shown');
+        startMiniBoardEmpty(drec, false);
+        drec.miniBoard.elapsed = prevMiniState.elapsed;
+        updateMiniBoard(drec, 0, false);
+      } else if (prevMiniState.mode === 'populating') {
+        rebuildMiniBoardSprites(drec, p, 'hidden');
+        configureMiniBoardPopulateTimings(drec.miniBoard);
+        drec.miniBoard.elapsed = prevMiniState.elapsed;
+        updateMiniBoard(drec, 0, false);
+      } else {
+        rebuildMiniBoardSprites(drec, p, prevMiniState.mode === 'hidden' ? 'hidden' : 'shown');
+      }
+    }
     syncDeckVisual(drec, p, 0, true);
     state.deckRecords.push(drec);
   });
@@ -2191,6 +2494,7 @@ function flushRecallingCards() {
   }
   state.recallingCards = [];
 
+  const hadRecallingScrabble = state.recallingScrabbleTiles.length > 0;
   for (const tile of state.recallingScrabbleTiles) {
     const aboutDeck = findDeckRecord('about');
     if (aboutDeck) {
@@ -2199,6 +2503,12 @@ function flushRecallingCards() {
     destroyScrabbleTile(tile);
   }
   state.recallingScrabbleTiles = [];
+  if (hadRecallingScrabble) {
+    const aboutDeck = findDeckRecord('about');
+    if (aboutDeck && aboutDeck.miniBoard && aboutDeck.miniBoard.mode === 'populating') {
+      snapMiniBoard(aboutDeck, true);
+    }
+  }
 }
 
 function computeScrabbleSlots() {
@@ -2307,6 +2617,8 @@ function computeScrabbleSlots() {
 
 function recallScrabbleTiles() {
   const reduced = isReducedMotion();
+  const hadTiles = state.scrabbleTiles.length > 0;
+  const aboutDeck = findDeckRecord('about');
   if (reduced) {
     for (const tile of state.scrabbleTiles) {
       destroyScrabbleTile(tile);
@@ -2316,11 +2628,13 @@ function recallScrabbleTiles() {
       destroyScrabbleTile(tile);
     }
     state.recallingScrabbleTiles = [];
+    if (hadTiles && aboutDeck) {
+      startMiniBoardPopulate(aboutDeck, true);
+    }
     return false;
   }
 
   const launched = [];
-  const aboutDeck = findDeckRecord('about');
   const tx = aboutDeck ? aboutDeck.homeX : state.layout.viewportW / 2;
   const ty = aboutDeck ? aboutDeck.homeY : state.layout.originY + 90;
 
@@ -2357,6 +2671,9 @@ function recallScrabbleTiles() {
   }
 
   state.scrabbleTiles = [];
+  if (hadTiles && aboutDeck) {
+    startMiniBoardPopulate(aboutDeck, false);
+  }
   if (launched.length > 0) {
     state.chainDelay = CHAIN_PAUSE_SEC;
   }
@@ -2394,6 +2711,10 @@ function dealScrabbleAbout() {
     }
     redrawDeckRecordTextures(drec, p);
     syncDeckVisual(drec, p, 0, true);
+  }
+
+  if (aboutDeck) {
+    startMiniBoardEmpty(aboutDeck, reduced);
   }
 
   if (els.a11yCards) {
@@ -3165,6 +3486,9 @@ function onTick(ticker) {
     }
 
     syncDeckVisual(drec, p, dt, reduced);
+    if (drec.miniBoard) {
+      updateMiniBoard(drec, dt, reduced);
+    }
 
     const bounceOffset = reduced ? 0 : Math.sin(drec.pressBounce * Math.PI) * 4;
     const hoverLift = drec.remainingCount > 0 ? -4 : -2;
