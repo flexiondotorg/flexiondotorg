@@ -13,7 +13,7 @@
   <meta property="og:type" content="website">
   <meta property="og:title" content="{{.Title}}">
   <meta property="og:description" content="{{.Description}}">
-  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="icon" type="image/png" href="./favicon.png" sizes="64x64">
   <link rel="modulepreload" href="./vendor/pixi.min.mjs">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -48,7 +48,6 @@
     <header class="site-header" id="site-header">
       <div class="header-inner">
         <a class="brand-block" href="./">
-          <img class="brand-mark" src="./icon.svg" alt="" width="40" height="40">
           <div class="brand-copy">
             <h1 class="site-title">{{.Title}}</h1>
             {{- if .Description}}

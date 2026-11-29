@@ -815,10 +815,10 @@ func TestLoadRepositoryVitrineYAML(t *testing.T) {
 	if cfg.Site.Title != "Martin Wimpress" || cfg.Site.Domain != "wimpys.world" || cfg.Site.DefaultDeck != SiteDeckAbout {
 		t.Fatalf("unexpected repository site config: %+v", cfg.Site)
 	}
-	if len(cfg.Site.Links) != 14 {
-		t.Fatalf("len(Site.Links) = %d, want 14", len(cfg.Site.Links))
+	if len(cfg.Site.Links) != 13 {
+		t.Fatalf("len(Site.Links) = %d, want 13", len(cfg.Site.Links))
 	}
-	if cfg.Site.Links[0].Title != "Bio" || cfg.Site.Links[0].Category != "About" || cfg.Site.Links[0].Icon != "user" {
-		t.Fatalf("unexpected Bio card in repository vitrine.yaml: %+v", cfg.Site.Links[0])
+	if cfg.Site.Links[0].Title != "Mastodon" || cfg.Site.Links[0].Category != "Social" || cfg.Site.Links[0].Icon != "mastodon" {
+		t.Fatalf("unexpected first link card in repository vitrine.yaml: %+v", cfg.Site.Links[0])
 	}
 }

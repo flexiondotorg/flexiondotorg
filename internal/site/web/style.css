@@ -1813,6 +1813,62 @@ button {
   object-fit: cover;
 }
 
+.modal-art.is-avatar {
+  border-radius: 50%;
+  border-color: color-mix(in srgb, var(--rosewater, #f5e0dc) 55%, var(--surface1));
+}
+
+.modal-art.is-avatar img {
+  border-radius: 50%;
+}
+
+.bio-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.72rem;
+  font-size: 0.94rem;
+  line-height: 1.62;
+  color: var(--subtext1);
+}
+
+.bio-copy p {
+  margin: 0;
+}
+
+.bio-copy a {
+  color: var(--accent, var(--mauve));
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.bio-explainer {
+  margin-top: 0.15rem;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  border: 1px solid var(--surface1);
+  background: color-mix(in srgb, var(--surface0) 72%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.bio-explainer-title {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--subtext0);
+}
+
+.bio-explainer p {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: var(--subtext1);
+}
+
 .modal-art.is-brand-icon svg {
   width: 38px;
   height: 38px;

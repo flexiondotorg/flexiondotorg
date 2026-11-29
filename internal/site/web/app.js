@@ -503,6 +503,9 @@ function isSafeImageURI(raw) {
   if (trimmed.startsWith('https://') || trimmed.startsWith('http://')) {
     return true;
   }
+  if ((trimmed.startsWith('/') && !trimmed.startsWith('//')) || trimmed.startsWith('./')) {
+    return true;
+  }
   return trimmed.startsWith('data:image/') && trimmed.includes(';base64,');
 }
 
@@ -1070,12 +1073,154 @@ function extractCardTopTrumpsModel(deckKey, item, p) {
   };
 }
 
+function drawBioHeroCardToCanvas(ctx, item, p, artwork) {
+  const padX = 14;
+  const accent = p.rosewater || p.peach || p.mauve;
+
+  ctx.save();
+  roundedRectPath(ctx, 0.75, 0.75, CARD_W - 1.5, CARD_H - 1.5, CARD_RADIUS);
+  ctx.fillStyle = p.base;
+  ctx.fill();
+  ctx.clip();
+
+  // Subtle warm top sheen
+  const bgTint = ctx.createLinearGradient(0, 1, 0, 140);
+  bgTint.addColorStop(0, p.name === 'latte' ? 'rgba(255,255,255,0.52)' : 'rgba(245, 224, 220, 0.06)');
+  bgTint.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = bgTint;
+  ctx.fillRect(0, 1, CARD_W, 140);
+
+  // Inner hairline frame
+  roundedRectPath(ctx, 5.5, 8.5, CARD_W - 11, CARD_H - 14, 10);
+  ctx.strokeStyle = p.innerFrame;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Top index row
+  const topY = 23;
+  ctx.fillStyle = accent;
+  ctx.beginPath();
+  ctx.arc(padX + 4, topY, 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.font = `500 10.5px ${FONT_MONO}`;
+  ctx.fillStyle = p.subtext;
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillText('ABOUT', padX + 12, topY + 0.5);
+
+  ctx.textAlign = 'right';
+  ctx.fillText(`@${(item && item.handle) || 'flexiondotorg'}`, CARD_W - padX, topY + 0.5);
+
+  // Circular GitHub avatar with soft halo + accent ring
+  const avCx = CARD_W / 2;
+  const avCy = 114;
+  const avR = 54;
+
+  const halo = ctx.createRadialGradient(avCx, avCy, avR * 0.45, avCx, avCy, avR + 24);
+  halo.addColorStop(0, p.name === 'latte' ? 'rgba(220, 138, 120, 0.22)' : 'rgba(245, 224, 220, 0.22)');
+  halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(avCx, avCy, avR + 24, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(avCx, avCy, avR, 0, Math.PI * 2);
+  ctx.closePath();
+  ctx.fillStyle = p.surface0;
+  ctx.fill();
+  ctx.clip();
+
+  if (artwork && artwork.img) {
+    const img = artwork.img;
+    const iw = img.naturalWidth || img.width || 256;
+    const ih = img.naturalHeight || img.height || 256;
+    const scale = Math.max((avR * 2) / iw, (avR * 2) / ih);
+    const dw = iw * scale;
+    const dh = ih * scale;
+    ctx.drawImage(img, avCx - dw / 2, avCy - dh / 2, dw, dh);
+  } else {
+    ctx.fillStyle = accent;
+    ctx.font = `700 34px ${FONT_SANS}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('MW', avCx, avCy + 2);
+  }
+  ctx.restore();
+
+  // Crisp accent border ring around avatar
+  ctx.beginPath();
+  ctx.arc(avCx, avCy, avR + 1.5, 0, Math.PI * 2);
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  // Name
+  ctx.fillStyle = p.text;
+  ctx.font = `700 17px ${FONT_SANS}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(truncateText(ctx, (item && item.name) || 'Martin Wimpress', CARD_W - 28), avCx, 198);
+
+  // Prominent "Click Me" callout pill
+  const pillW = 160;
+  const pillH = 44;
+  const pillX = (CARD_W - pillW) / 2;
+  const pillY = 228;
+
+  roundedRectPath(ctx, pillX, pillY, pillW, pillH, 12);
+  ctx.fillStyle = p.name === 'latte' ? 'rgba(220, 138, 120, 0.16)' : 'rgba(245, 224, 220, 0.14)';
+  ctx.fill();
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+
+  ctx.fillStyle = p.text;
+  ctx.font = `700 19px ${FONT_SANS}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('Click Me', avCx, pillY + pillH / 2 + 0.5);
+
+  ctx.restore();
+
+  // Outer neutral card edge
+  roundedRectPath(ctx, 0.75, 0.75, CARD_W - 1.5, CARD_H - 1.5, CARD_RADIUS);
+  ctx.strokeStyle = p.cardStroke;
+  ctx.lineWidth = 1.25;
+  ctx.stroke();
+
+  // Feathered top neon arc
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(0.75, CARD_RADIUS + 4);
+  ctx.arcTo(0.75, 0.75, CARD_RADIUS + 4, 0.75, CARD_RADIUS);
+  ctx.lineTo(CARD_W - CARD_RADIUS - 4, 0.75);
+  ctx.arcTo(CARD_W - 0.75, 0.75, CARD_W - 0.75, CARD_RADIUS + 4, CARD_RADIUS);
+  ctx.strokeStyle = accent;
+  ctx.globalAlpha = p.name === 'latte' ? 0.24 : 0.28;
+  ctx.lineWidth = 2.4;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+  ctx.globalAlpha = p.name === 'latte' ? 0.82 : 0.92;
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawCardFaceToCanvas(canvas, deckKey, item, p, artwork) {
   const ctx = canvas.getContext('2d');
   ctx.save();
   ctx.setTransform(TEX_SCALE, 0, 0, TEX_SCALE, 0, 0);
   ctx.clearRect(0, 0, CARD_TEX_W, CARD_TEX_H);
   ctx.translate(CARD_PAD, CARD_PAD);
+
+  if (deckKey === 'about') {
+    drawBioHeroCardToCanvas(ctx, item, p, artwork);
+    ctx.restore();
+    return;
+  }
 
   const model = extractCardTopTrumpsModel(deckKey, item, p);
   const padX = 14;
@@ -2614,13 +2759,19 @@ function flushRecallingCards() {
 }
 
 function computeScrabbleSlots() {
-  const { viewportW, viewportH, originY, deckH } = state.layout;
+  const { viewportW, viewportH, originY, deckH, cardScale } = state.layout;
   const narrow = viewportW < 640;
   const sidePad = narrow ? 14 : 44;
   const availW = Math.max(240, viewportW - sidePad * 2);
-  const stageTopY = originY + DECK_STACK_MAX_LIFT + 8 + deckH + (narrow ? 22 : 34);
+  const stageTopY = originY + DECK_STACK_MAX_LIFT + 8 + deckH + (narrow ? 20 : 28);
   const footerReserve = 88;
-  const availStageH = Math.max(220, viewportH - stageTopY - footerReserve);
+
+  const bioScale = cardScale || 1;
+  const bioH = CARD_H * bioScale;
+  const bioCenterY = stageTopY + bioH / 2 + 4;
+  const bioBottomY = bioCenterY + bioH / 2;
+  const tilesTopMinY = bioBottomY + (narrow ? 24 : 30);
+  const availTilesH = Math.max(150, viewportH - tilesTopMinY - footerReserve);
 
   const lines = viewportW < 680 ? ABOUT_LINES_NARROW : ABOUT_LINES;
   const tileGapFrac = 0.11;
@@ -2654,7 +2805,7 @@ function computeScrabbleSlots() {
   const totalRowUnits = lines.length + (lines.length - 1) * rowGapFrac;
   const tileSize = Math.max(
     14,
-    Math.min(46, Math.floor(Math.min(availW / maxLineUnits, (availStageH - 28) / totalRowUnits))),
+    Math.min(44, Math.floor(Math.min(availW / maxLineUnits, Math.max(110, availTilesH - 12) / totalRowUnits))),
   );
   state.layout.tileSize = tileSize;
 
@@ -2663,7 +2814,7 @@ function computeScrabbleSlots() {
   const rowGap = Math.max(9, tileSize * rowGapFrac);
 
   const totalBlockH = lines.length * tileSize + (lines.length - 1) * rowGap;
-  const blockTopY = stageTopY + Math.max(12, Math.round((availStageH - totalBlockH) * 0.42));
+  const blockTopY = tilesTopMinY + Math.max(0, Math.round((availTilesH - totalBlockH) * 0.25));
 
   const slots = [];
   let tileIdx = 0;
@@ -2714,7 +2865,15 @@ function computeScrabbleSlots() {
     els.scrollSpacer.style.height = `${Math.max(minViewportSpacer, contentSpacer)}px`;
   }
 
-  return { slots, tileSize };
+  return {
+    slots,
+    tileSize,
+    bioSlot: {
+      x: viewportW / 2,
+      y: bioCenterY,
+      baseRot: 0,
+    },
+  };
 }
 
 function recallScrabbleTiles() {
@@ -2782,6 +2941,21 @@ function recallScrabbleTiles() {
   return launched.length > 0;
 }
 
+function buildBioHeroItem() {
+  const profile = (state.data && state.data.profile) || {};
+  return {
+    id: 'about-bio',
+    name: profile.name || 'Martin Wimpress',
+    title: profile.name || 'Martin Wimpress',
+    handle: profile.handle || 'flexiondotorg',
+    category: 'About',
+    accent: 'rosewater',
+    cover_url: '/avatar.png',
+    isAvatar: true,
+    url: profile.github_url || 'https://github.com/flexiondotorg',
+  };
+}
+
 function dealScrabbleAbout() {
   if (!state.cardsLayer) {
     return;
@@ -2800,14 +2974,14 @@ function dealScrabbleAbout() {
 
   const p = palette();
   const reduced = isReducedMotion();
-  const { slots, tileSize } = computeScrabbleSlots();
+  const { slots, tileSize, bioSlot } = computeScrabbleSlots();
   const tileScale = tileSize / SCRABBLE_TEX_BASE;
   const miniScale = Math.max(0.14, (state.layout.deckW * 0.14) / SCRABBLE_TEX_BASE);
   const aboutDeck = findDeckRecord('about');
 
   for (const drec of state.deckRecords) {
     if (drec.deck.key === 'about') {
-      drec.remainingCount = reduced ? 0 : slots.length;
+      drec.remainingCount = reduced ? 0 : slots.length + 1;
     } else {
       drec.remainingCount = drec.totalCount;
     }
@@ -2821,7 +2995,7 @@ function dealScrabbleAbout() {
 
   if (els.a11yCards) {
     els.a11yCards.textContent = '';
-    els.a11yCards.setAttribute('aria-label', 'About welcome message');
+    els.a11yCards.setAttribute('aria-label', 'About Martin Wimpress');
     const srNote = el('p', 'sr-only', ABOUT_SR_TEXT);
     els.a11yCards.appendChild(srNote);
   }
@@ -2829,6 +3003,190 @@ function dealScrabbleAbout() {
   const originX = aboutDeck ? aboutDeck.homeX : state.layout.viewportW / 2;
   const originY = aboutDeck ? aboutDeck.homeY - aboutDeck.visualLift : state.layout.originY + 90;
   const originRot = aboutDeck ? aboutDeck.rot : 0;
+
+  // Deal the single interactive Bio hero card above the Scrabble word tiles
+  const bioItem = buildBioHeroItem();
+  const bioCardId = 'about-bio';
+  const cardScale = state.layout.cardScale || 1;
+  const deckScale = Math.max(0.45, state.layout.deckW / CARD_W);
+  const effW = CARD_W * cardScale;
+  const effH = CARD_H * cardScale;
+
+  const bioCanvas = document.createElement('canvas');
+  bioCanvas.width = Math.round(CARD_TEX_W * TEX_SCALE);
+  bioCanvas.height = Math.round(CARD_TEX_H * TEX_SCALE);
+  drawCardFaceToCanvas(bioCanvas, 'about', bioItem, p, null);
+  const bioTexture = PIXI.Texture.from(bioCanvas);
+  if (bioTexture && bioTexture.source) {
+    bioTexture.source.scaleMode = 'linear';
+    bioTexture.source.maxAnisotropy = 4;
+  }
+
+  const bioContainer = new PIXI.Container();
+  bioContainer.zIndex = reduced ? 24 : 130;
+
+  const bioShadow = new PIXI.Sprite(state.shadowTex);
+  bioShadow.anchor.set(0.5);
+  bioShadow.position.set(0, 10);
+  bioShadow.alpha = p.shadowAlpha;
+  bioContainer.addChild(bioShadow);
+
+  const hw = CARD_W / 2 + CARD_PAD;
+  const hh = CARD_H / 2 + CARD_PAD;
+
+  const bioMesh = new PIXI.PerspectiveMesh({
+    texture: bioTexture,
+    verticesX: 12,
+    verticesY: 16,
+    x0: -hw,
+    y0: -hh,
+    x1: hw,
+    y1: -hh,
+    x2: hw,
+    y2: hh,
+    x3: -hw,
+    y3: hh,
+  });
+  bioContainer.addChild(bioMesh);
+
+  const bioFoilA = new PIXI.PerspectiveMesh({
+    texture: state.foilTexA,
+    verticesX: 8,
+    verticesY: 10,
+    x0: -hw,
+    y0: -hh,
+    x1: hw,
+    y1: -hh,
+    x2: hw,
+    y2: hh,
+    x3: -hw,
+    y3: hh,
+  });
+  bioFoilA.alpha = 0;
+  bioFoilA.blendMode = 'screen';
+  bioContainer.addChild(bioFoilA);
+
+  const bioFoilB = new PIXI.PerspectiveMesh({
+    texture: state.foilTexB,
+    verticesX: 8,
+    verticesY: 10,
+    x0: -hw,
+    y0: -hh,
+    x1: hw,
+    y1: -hh,
+    x2: hw,
+    y2: hh,
+    x3: -hw,
+    y3: hh,
+  });
+  bioFoilB.alpha = 0;
+  bioFoilB.blendMode = 'screen';
+  bioContainer.addChild(bioFoilB);
+
+  const bioRec = {
+    id: bioCardId,
+    deckKey: 'about',
+    homeDeckKey: 'about',
+    isBioHero: true,
+    item: bioItem,
+    index: 0,
+    accent: p.rosewater || p.peach || p.mauve,
+    canvas: bioCanvas,
+    texture: bioTexture,
+    container: bioContainer,
+    shadowSprite: bioShadow,
+    cardMesh: bioMesh,
+    foilMeshA: bioFoilA,
+    foilMeshB: bioFoilB,
+    btn: null,
+    destroyed: false,
+
+    homeX: bioSlot.x,
+    homeY: bioSlot.y,
+    baseRot: 0,
+
+    x: reduced ? bioSlot.x : originX,
+    y: reduced ? bioSlot.y : originY,
+    vx: 0,
+    vy: 0,
+    rot: reduced ? 0 : originRot,
+    vRot: 0,
+    scaleX: reduced ? cardScale : deckScale,
+    scaleY: reduced ? cardScale : deckScale,
+    tiltX: 0,
+    tiltY: 0,
+    isTilted: false,
+
+    dealOrder: 0,
+    dealDelay: 0,
+    launched: reduced,
+    dealt: reduced,
+    sparkled: reduced,
+    pickedUp: false,
+
+    phaseX: 0.7,
+    phaseY: 1.4,
+    phaseRot: 0.9,
+    freqX: 0.65,
+    freqY: 0.8,
+  };
+
+  bioContainer.position.set(bioRec.x, bioRec.y);
+  bioContainer.rotation = bioRec.rot;
+  bioContainer.scale.set(bioRec.scaleX, bioRec.scaleY);
+  bioContainer.visible = reduced;
+  state.cardsLayer.addChild(bioContainer);
+
+  const bioLabel = 'Martin Wimpress bio card. Click to read bio and how to explore the site.';
+  const bioBtn = el('button', 'a11y-card-btn', bioLabel);
+  bioBtn.type = 'button';
+  bioBtn.dataset.cardId = bioCardId;
+  bioBtn.setAttribute('aria-label', bioLabel);
+  bioBtn.style.left = `${Math.round(bioSlot.x - effW / 2)}px`;
+  bioBtn.style.top = `${Math.round(bioSlot.y - state.layout.originY - effH / 2)}px`;
+  bioBtn.style.width = `${Math.round(effW)}px`;
+  bioBtn.style.height = `${Math.round(effH)}px`;
+
+  bioBtn.addEventListener('pointerenter', () => {
+    state.hoveredCardId = bioCardId;
+  });
+  bioBtn.addEventListener('pointerleave', () => {
+    if (state.hoveredCardId === bioCardId) {
+      state.hoveredCardId = null;
+    }
+  });
+  bioBtn.addEventListener('focus', () => {
+    try {
+      if (bioBtn.matches(':focus-visible')) {
+        state.focusedCardId = bioCardId;
+      }
+    } catch (_) {
+      state.focusedCardId = bioCardId;
+    }
+  });
+  bioBtn.addEventListener('blur', () => {
+    if (state.focusedCardId === bioCardId) {
+      state.focusedCardId = null;
+    }
+  });
+  bioBtn.addEventListener('click', (ev) => {
+    const byKeyboard = ev.detail === 0;
+    triggerCardOpen(bioRec, bioBtn, byKeyboard);
+  });
+
+  if (els.a11yCards) {
+    els.a11yCards.appendChild(bioBtn);
+  }
+  bioRec.btn = bioBtn;
+  state.cardRecords.push(bioRec);
+
+  resolveCardArtwork('about', bioItem, p).then((art) => {
+    if (bioRec.destroyed || state.theme !== p.name) {
+      return;
+    }
+    drawCardFaceToCanvas(bioRec.canvas, 'about', bioItem, p, art);
+    bioRec.texture.source.update();
+  });
 
   slots.forEach((slot, idx) => {
     const tex = getScrabbleTileTexture(slot.ch, p);
@@ -4355,8 +4713,33 @@ function relayoutScene() {
   }
 
   if (state.activeDeck === 'about') {
-    const { slots, tileSize } = computeScrabbleSlots();
+    const { slots, tileSize, bioSlot } = computeScrabbleSlots();
     const tileScale = tileSize / SCRABBLE_TEX_BASE;
+    const cardScale = state.layout.cardScale || 1;
+    const effW = CARD_W * cardScale;
+    const effH = CARD_H * cardScale;
+    for (const rec of state.cardRecords) {
+      if (!rec.isBioHero) {
+        continue;
+      }
+      rec.homeX = bioSlot.x;
+      rec.homeY = bioSlot.y;
+      rec.baseRot = 0;
+      if (rec.launched) {
+        rec.x = bioSlot.x;
+        rec.y = bioSlot.y;
+        rec.scaleX = cardScale;
+        rec.scaleY = cardScale;
+        rec.container.position.set(rec.x, rec.y);
+        rec.container.scale.set(rec.scaleX, rec.scaleY);
+      }
+      if (rec.btn) {
+        rec.btn.style.left = `${Math.round(bioSlot.x - effW / 2)}px`;
+        rec.btn.style.top = `${Math.round(bioSlot.y - state.layout.originY - effH / 2)}px`;
+        rec.btn.style.width = `${Math.round(effW)}px`;
+        rec.btn.style.height = `${Math.round(effH)}px`;
+      }
+    }
     state.scrabbleTiles.forEach((tile, idx) => {
       const slot = slots[idx];
       if (!slot) {
@@ -4654,9 +5037,24 @@ function onTick(ticker) {
       rec.container.visible = true;
     }
 
+    // Periodic enticing jiggle on the About Bio hero card
+    let jiggleY = 0;
+    let jiggleRot = 0;
+    let jiggleScale = 1;
+    if (rec.isBioHero && rec.dealt && !isHovered && !rec.pickedUp && !state.modalOpen) {
+      const cycle = t % 4.4;
+      if (cycle < 0.62) {
+        const u = cycle / 0.62;
+        const env = Math.sin(u * Math.PI);
+        jiggleRot = Math.sin(u * Math.PI * 3) * env * (3.4 * (Math.PI / 180));
+        jiggleY = -env * 5.0;
+        jiggleScale = 1 + env * 0.025;
+      }
+    }
+
     // Target idle harmonic float (±4px bob, ±1.6deg sway)
     const bobX = isHovered ? 0 : Math.sin(t * rec.freqX + rec.phaseX) * 3.5;
-    const bobY = isHovered ? -8 : Math.cos(t * rec.freqY + rec.phaseY) * 4.0;
+    const bobY = isHovered ? -8 : Math.cos(t * rec.freqY + rec.phaseY) * 4.0 + jiggleY;
     const targetX = rec.homeX + bobX;
     const targetY = rec.homeY + bobY;
 
@@ -4670,7 +5068,7 @@ function onTick(ticker) {
       ny = Math.max(-1, Math.min(1, (state.pointer.y - screenY) / (CARD_H * 0.55)));
     }
 
-    const idleRot = rec.baseRot + Math.sin(t * 0.95 + rec.phaseRot) * (1.6 * (Math.PI / 180));
+    const idleRot = rec.baseRot + Math.sin(t * 0.95 + rec.phaseRot) * (1.6 * (Math.PI / 180)) + jiggleRot;
     const targetRot = isHovered ? nx * 0.015 : idleRot;
 
     // Smooth unhurried spring glide for deal-in & gentle float
@@ -4697,7 +5095,7 @@ function onTick(ticker) {
     }
 
     // Smooth scale-up from deck size during deal + true 3D perspective hover tilt
-    const targetScale = cardScale * (isHovered ? 1.06 : 1);
+    const targetScale = cardScale * (isHovered ? 1.06 : jiggleScale);
     const targetTiltY = isHovered ? nx * TILT_MAX_Y : 0;
     const targetTiltX = isHovered ? -ny * TILT_MAX_X : 0;
 
@@ -4919,6 +5317,9 @@ function mountSVG(container, rawSVG, opts) {
 function mountArtworkDOM(container, item) {
   if (item.cover_url && isSafeImageURI(item.cover_url)) {
     container.classList.add('is-cover');
+    if (item.isAvatar) {
+      container.classList.add('is-avatar');
+    }
     const coverImg = document.createElement('img');
     coverImg.src = item.cover_url;
     coverImg.alt = '';
@@ -5815,7 +6216,9 @@ function buildModalContent(deckKey, item) {
   const scroll = el('div', 'flip-back-scroll');
 
   let primaryURL = '';
-  if (deckKey === 'projects') {
+  if (deckKey === 'about') {
+    primaryURL = item.url && isSafeURL(item.url) ? item.url : '';
+  } else if (deckKey === 'projects') {
     primaryURL = (item.homepage && isSafeURL(item.homepage))
       ? item.homepage
       : ((item.repo_url && isSafeURL(item.repo_url)) ? item.repo_url : '');
@@ -5831,7 +6234,54 @@ function buildModalContent(deckKey, item) {
 
   scroll.appendChild(buildModalHeader(deckKey, item, primaryURL));
 
-  if (deckKey === 'projects') {
+  if (deckKey === 'about') {
+    const profile = (state.data && state.data.profile) || {};
+    const bioWrap = el('div', 'bio-copy');
+    const paragraphs = Array.isArray(profile.bio) ? profile.bio : [];
+    if (paragraphs.length > 0) {
+      for (const para of paragraphs) {
+        const pEl = document.createElement('p');
+        const segs = Array.isArray(para.segments) ? para.segments : [];
+        for (const seg of segs) {
+          if (seg.url && isSafeURL(seg.url)) {
+            pEl.appendChild(linkEl(seg.url, '', seg.text || seg.url));
+          } else if (seg.text) {
+            pEl.appendChild(document.createTextNode(seg.text));
+          }
+        }
+        if (pEl.childNodes.length > 0) {
+          bioWrap.appendChild(pEl);
+        }
+      }
+    } else if (profile.bio_plain_text) {
+      bioWrap.appendChild(el('p', '', profile.bio_plain_text));
+    }
+    if (bioWrap.childElementCount > 0) {
+      scroll.appendChild(bioWrap);
+    }
+
+    const explainer = el('div', 'bio-explainer');
+    explainer.appendChild(el('h3', 'bio-explainer-title', 'How to explore this site'));
+    explainer.appendChild(
+      el(
+        'p',
+        '',
+        'Pick any of the five decks at the top to deal its cards across the table. Click any card to flip it over for details, install links, and media embeds, or choose Blog to browse and read posts.',
+      ),
+    );
+    scroll.appendChild(explainer);
+
+    const actions = el('div', 'detail-actions');
+    if (profile.github_url && isSafeURL(profile.github_url)) {
+      actions.appendChild(actionLinkWithIcon(profile.github_url, 'action-btn is-primary', 'github', 'GitHub'));
+    }
+    if (profile.sponsors_url && isSafeURL(profile.sponsors_url)) {
+      actions.appendChild(actionLinkWithIcon(profile.sponsors_url, 'action-btn', 'heart', 'Sponsor'));
+    }
+    if (actions.childElementCount > 0) {
+      scroll.appendChild(actions);
+    }
+  } else if (deckKey === 'projects') {
     if (item.description) {
       scroll.appendChild(el('p', 'modal-desc', item.description));
     }
