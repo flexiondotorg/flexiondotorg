@@ -13,6 +13,16 @@
   <meta property="og:type" content="website">
   <meta property="og:title" content="{{.Title}}">
   <meta property="og:description" content="{{.Description}}">
+  {{- if .URL}}
+  <meta property="og:image" content="{{.URL}}/og.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="{{.Title}} - {{.Description}}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{.Title}}">
+  <meta name="twitter:description" content="{{.Description}}">
+  <meta name="twitter:image" content="{{.URL}}/og.png">
+  {{- end}}
   <link rel="icon" type="image/png" href="./favicon.png" sizes="64x64">
   <link rel="modulepreload" href="./vendor/pixi.min.mjs">
   <link rel="preconnect" href="https://fonts.googleapis.com">

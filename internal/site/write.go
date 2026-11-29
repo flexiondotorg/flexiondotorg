@@ -69,7 +69,7 @@ func Write(outDir string, data *SiteData) error {
 		return err
 	}
 
-	for _, asset := range []string{"style.css", "app.js", "icon.svg", "avatar.png", "favicon.png"} {
+	for _, asset := range []string{"style.css", "app.js", "icon.svg", "avatar.png", "favicon.png", "og.png"} {
 		content, readErr := fs.ReadFile(webAssets, "web/"+asset)
 		if readErr != nil {
 			return fmt.Errorf("site: read embedded asset %q: %w", asset, readErr)
