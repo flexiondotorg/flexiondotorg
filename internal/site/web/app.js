@@ -3471,7 +3471,17 @@ function waitForRecallComplete() {
     return Promise.resolve();
   }
   return new Promise((resolve) => {
-    state.recallWaiters.push(resolve);
+    let settled = false;
+    const done = () => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      window.clearTimeout(timer);
+      resolve();
+    };
+    const timer = window.setTimeout(done, 900);
+    state.recallWaiters.push(done);
   });
 }
 
@@ -4140,8 +4150,8 @@ async function navigateBlogSPA(url, opts) {
       wrapper.appendChild(child.cloneNode(true));
     }
     sanitizeAndResolveTree(wrapper, navInfo.url);
-    while (wrapper.firstChild) {
-      fragment.appendChild(document.importNode(wrapper.firstChild, true));
+    for (const child of Array.from(wrapper.childNodes)) {
+      fragment.appendChild(document.importNode(child, true));
     }
   }
 
