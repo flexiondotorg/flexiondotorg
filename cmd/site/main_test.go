@@ -126,7 +126,7 @@ func TestRunEndToEndOfflineFixtures(t *testing.T) {
 				pub := fixedNow.Add(-time.Duration(i) * 24 * time.Hour).Format(time.RFC1123Z)
 				b.WriteString(`<item><title>Blog Post `)
 				b.WriteString(strings.Repeat("I", i))
-				b.WriteString(`</title><link>https://blog.wimpys.world/posts/post-`)
+				b.WriteString(`</title><link>https://wimpys.world/blog/posts/post-`)
 				b.WriteString(time.Date(2026, 11, 24-i, 10, 0, 0, 0, time.UTC).Format("20060102"))
 				b.WriteString(`/</link><pubDate>`)
 				b.WriteString(pub)
@@ -351,7 +351,7 @@ func TestRunGitHubOutageFallsBackToCachedData(t *testing.T) {
 		case "/fallback/data.json":
 			writeTestJSON(t, w, cached)
 		case "/blog.xml":
-			_, _ = w.Write([]byte(`<?xml version="1.0"?><rss version="2.0"><channel><item><title>Fresh Blog Post</title><link>https://blog.wimpys.world/posts/fresh/</link><pubDate>Wed, 25 Nov 2026 09:00:00 +0000</pubDate><description>Live post during GitHub outage.</description></item></channel></rss>`))
+			_, _ = w.Write([]byte(`<?xml version="1.0"?><rss version="2.0"><channel><item><title>Fresh Blog Post</title><link>https://wimpys.world/blog/posts/fresh/</link><pubDate>Wed, 25 Nov 2026 09:00:00 +0000</pubDate><description>Live post during GitHub outage.</description></item></channel></rss>`))
 		default:
 			http.Error(w, "GitHub unavailable", http.StatusServiceUnavailable)
 		}
@@ -379,7 +379,7 @@ feeds:
     enabled: true
     title: "Blog"
     url: "` + srv.URL + `/blog.xml"
-    site_url: "https://blog.wimpys.world"
+    site_url: "https://wimpys.world/blog"
     max_items: 5
 site:
   title: "Wimpy's World"
@@ -512,7 +512,7 @@ site:
     - title: "Wimpy's World Blog"
       slug: "wimpys-world-blog"
       category: "Sites"
-      url: "https://blog.wimpys.world"
+      url: "https://wimpys.world/blog"
       icon: "blog"
     - title: "YouTube"
       slug: "youtube"

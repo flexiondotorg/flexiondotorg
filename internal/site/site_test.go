@@ -515,6 +515,7 @@ site:
 		"btn-theme-dark",
 		"pixi-root",
 		"scroll-spacer",
+		"a11y-decks",
 		"site-footer",
 		"card-modal",
 		"flip-float-wrap",
@@ -534,17 +535,16 @@ site:
 		`class="header-inner"`,
 		`<a class="brand-block" href="./">`,
 		`<h1 class="site-title">Martin Wimpress</h1>`,
-		`aria-label="Site sections"`,
-		`href="#about" data-deck-nav="about" aria-current="page"`,
-		`href="#projects" data-deck-nav="projects"`,
-		`href="#links" data-deck-nav="links"`,
-		`href="#media" data-deck-nav="media"`,
-		`href="#blog" data-deck-nav="blog"`,
 		`class="header-utility header-github-btn"`,
 		`href="https://github.com/flexiondotorg"`,
 	} {
 		if !strings.Contains(indexHTML, wantHeader) {
 			t.Errorf("index.html header missing expected markup %q", wantHeader)
+		}
+	}
+	for _, removedNav := range []string{`class="site-nav"`, `aria-label="Site sections"`, `data-deck-nav=`} {
+		if strings.Contains(indexHTML, removedNav) {
+			t.Errorf("index.html header should not contain removed nav markup %q", removedNav)
 		}
 	}
 	for _, wantText := range []string{
@@ -586,13 +586,17 @@ site:
 	if strings.Contains(appJS, "wimpysworld.com") {
 		t.Errorf("app.js still references legacy wimpysworld.com host")
 	}
-	if !strings.Contains(appJS, "blog.wimpys.world") {
-		t.Errorf("app.js missing blog.wimpys.world fallback host")
+	if strings.Contains(appJS, "blog.wimpys.world") {
+		t.Errorf("app.js still references legacy blog.wimpys.world host")
+	}
+	if !strings.Contains(appJS, "wimpys.world/blog") {
+		t.Errorf("app.js missing wimpys.world/blog fallback host")
 	}
 	for _, wantJS := range []string{
 		"maxAnisotropy: 4",
 		"key: 'about'",
 		"key: 'blog'",
+		".site-header .brand-block",
 		"CLICK THE DECKS TO ACCESS",
 		"MY PROJECTS, GAMES",
 		"SCRABBLE_POINTS",
@@ -613,6 +617,8 @@ site:
 	}
 	styleCSS := string(styleCSSBytes)
 	for _, wantCSS := range []string{
+		"@view-transition",
+		"navigation: auto;",
 		"background-clip: padding-box;",
 		"outline: 1px solid transparent;",
 		"drop-shadow(0 0 1px var(--card-top-glow))",
@@ -719,9 +725,14 @@ site:
     - title: "Wimpy's World Blog"
       slug: "wimpys-world-blog"
       category: "Sites"
-      url: "https://blog.wimpys.world"
+      url: "https://wimpys.world/blog"
       icon: "blog"
-    - title: "Blog By Host"
+    - title: "Blog By Path"
+      slug: "writing"
+      category: "Sites"
+      url: "https://wimpys.world/blog/posts/"
+      icon: "globe"
+    - title: "Blog By Legacy Host"
       slug: "notes"
       category: "Sites"
       url: "https://blog.wimpys.world/posts/"

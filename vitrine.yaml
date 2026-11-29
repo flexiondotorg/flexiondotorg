@@ -116,8 +116,8 @@ feeds:
   blog:
     enabled: true
     title: "Blog"
-    url: "https://blog.wimpys.world/posts/rss.xml"
-    site_url: "https://blog.wimpys.world"
+    url: "https://wimpys.world/blog/posts/rss.xml"
+    site_url: "https://wimpys.world/blog"
     max_items: 5
   youtube:
     enabled: false
@@ -185,7 +185,7 @@ site:
       slug: "wimpys-world-blog"
       category: "Sites"
       description: "Articles on Linux, NixOS, open-source tooling, and personal projects."
-      url: "https://blog.wimpys.world"
+      url: "https://wimpys.world/blog"
       icon: "blog"
       accent: "mauve"
     - title: "Linux Matters"

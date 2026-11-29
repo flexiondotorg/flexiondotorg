@@ -1013,12 +1013,12 @@ function extractCardTopTrumpsModel(deckKey, item, p) {
     rows.push({ label: 'LISTEN', value: `${(item.subscribe_links || []).length || 1} feeds`, valueColor: p.linkText });
   } else if (item.kind === 'post') {
     rows.push({ label: 'PUBLISHED', value: item.age || item.date_label || '—', valueColor: p.text });
-    rows.push({ label: 'SITE', value: mediaHostLabel(item, 'blog.wimpys.world'), valueColor: p.subtext });
+    rows.push({ label: 'SITE', value: mediaHostLabel(item, 'wimpys.world/blog'), valueColor: p.subtext });
   } else if (item.kind === 'blog-hub') {
     const entries = item.entries || [];
     const latest = entries[0];
     rows.push({ label: 'LATEST', value: (latest && (latest.age || latest.date_label)) || '—', valueColor: p.text });
-    rows.push({ label: 'SITE', value: mediaHostLabel(item, 'blog.wimpys.world'), valueColor: p.subtext });
+    rows.push({ label: 'SITE', value: mediaHostLabel(item, 'wimpys.world/blog'), valueColor: p.subtext });
   } else {
     rows.push({ label: 'PUBLISHED', value: item.date_label || item.age || '—', valueColor: p.text });
     rows.push({ label: 'SITE', value: 'YouTube', valueColor: p.subtext });
@@ -5578,6 +5578,17 @@ function bindEvents() {
       switchDeck(target, { syncHash: false });
     }
   });
+
+  const brandLink = document.querySelector('.site-header .brand-block');
+  if (brandLink) {
+    brandLink.addEventListener('click', (ev) => {
+      if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || ev.button !== 0) {
+        return;
+      }
+      ev.preventDefault();
+      switchDeck('about');
+    });
+  }
 
   for (const link of document.querySelectorAll('.site-nav [data-deck-nav]')) {
     link.addEventListener('click', (ev) => {

@@ -386,8 +386,17 @@ func isSiteBlogLink(link config.SiteLink, slug string) bool {
 		return true
 	}
 	parsed, err := url.Parse(strings.TrimSpace(link.URL))
-	if err == nil && strings.EqualFold(strings.TrimPrefix(parsed.Hostname(), "www."), "blog.wimpys.world") {
-		return true
+	if err == nil {
+		host := strings.TrimPrefix(strings.ToLower(parsed.Hostname()), "www.")
+		if host == "blog.wimpys.world" {
+			return true
+		}
+		if host == "wimpys.world" {
+			cleanPath := strings.TrimSuffix(strings.ToLower(parsed.Path), "/")
+			if cleanPath == "/blog" || strings.HasPrefix(cleanPath, "/blog/") {
+				return true
+			}
+		}
 	}
 	return false
 }
