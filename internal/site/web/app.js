@@ -349,9 +349,6 @@ const els = {
   a11yDecks: document.getElementById('a11y-decks'),
   a11yCards: document.getElementById('a11y-cards'),
   liveStatus: document.getElementById('live-status'),
-  headerGithubBtn: document.querySelector('.header-github-btn'),
-  headerSearch: document.querySelector('.header-search'),
-  blogArchiveBar: document.getElementById('blog-archive-bar'),
   modal: document.getElementById('card-modal'),
   flipFloatWrap: document.getElementById('flip-float-wrap'),
   flipScene: document.getElementById('flip-scene'),
@@ -2972,8 +2969,6 @@ function dealDeck(deckKey) {
     return;
   }
 
-  syncDeckChrome();
-
   if (deckKey === 'about') {
     dealScrabbleAbout();
     return;
@@ -3264,25 +3259,10 @@ function syncNavDeckState(deckKey) {
   }
 }
 
-function syncDeckChrome() {
-  const isBlogSelected = effectiveDeckKey() === 'blog';
-  if (els.headerSearch) {
-    els.headerSearch.hidden = !isBlogSelected;
-  }
-  if (els.headerGithubBtn) {
-    els.headerGithubBtn.hidden = isBlogSelected;
-  }
-  if (els.blogArchiveBar) {
-    const showArchiveBar = state.activeDeck === 'blog' && (!state.pendingDeck || state.pendingDeck === 'blog');
-    els.blogArchiveBar.hidden = !showArchiveBar;
-  }
-}
-
 function updateDeckSelectionStyles() {
   const p = palette();
   const selectedKey = effectiveDeckKey();
   syncNavDeckState(selectedKey);
-  syncDeckChrome();
   for (const drec of state.deckRecords) {
     const isSelected = drec.deck.key === selectedKey;
     redrawDeckRecordTextures(drec, p);
@@ -3346,6 +3326,11 @@ function announceDeckSwitch(deckKey) {
 
 function switchDeck(deckKey, opts) {
   if (!DECKS.some((d) => d.key === deckKey)) {
+    return;
+  }
+  if (deckKey === 'blog') {
+    stopActiveMediaPlayer();
+    window.location.assign('/blog/');
     return;
   }
   if (!opts || opts.syncHash !== false) {
@@ -5594,6 +5579,11 @@ function bindEvents() {
     const target = rawHash
       ? normalizeDeckKey(rawHash)
       : (normalizeDeckKey(state.data && state.data.default_deck) || 'about');
+    if (target === 'blog') {
+      stopActiveMediaPlayer();
+      window.location.replace('/blog/');
+      return;
+    }
     if (target && target !== effectiveDeckKey()) {
       switchDeck(target, { syncHash: false });
     }
@@ -5643,10 +5633,14 @@ function bindEvents() {
 
 async function bootstrap(data) {
   state.data = data;
-  state.activeDeck = resolveInitialDeck(data);
+  const initialDeck = resolveInitialDeck(data);
+  if (initialDeck === 'blog') {
+    window.location.replace('/blog/');
+    return;
+  }
+  state.activeDeck = initialDeck;
 
   syncNavDeckState(state.activeDeck);
-  syncDeckChrome();
   syncThemeControls();
   bindEvents();
 
@@ -5684,6 +5678,11 @@ async function bootstrap(data) {
 }
 
 function loadData() {
+  if (normalizeDeckKey(window.location.hash) === 'blog') {
+    window.location.replace('/blog/');
+    return;
+  }
+
   const inlineNode = document.getElementById('site-data');
   if (inlineNode && inlineNode.textContent && inlineNode.textContent.trim().length > 0) {
     try {
