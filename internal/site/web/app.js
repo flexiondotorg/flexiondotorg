@@ -340,6 +340,11 @@ void main(void) {
 const FONT_SANS = "'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif";
 const FONT_MONO = "'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
 
+// Exact Primer Octicon "book" icon used for Blog cards across wimpys.world and /blog/.
+const BLOG_ICON_PATH = 'M0 3.75A.75.75 0 0 1 .75 3h7.497c1.566 0 2.945.8 3.751 2.014A4.495 4.495 0 0 1 15.75 3h7.5a.75.75 0 0 1 .75.75v15.063a.752.752 0 0 1-.755.75l-7.682-.052a3 3 0 0 0-2.142.878l-.89.891a.75.75 0 0 1-1.061 0l-.902-.901a2.996 2.996 0 0 0-2.121-.879H.75a.75.75 0 0 1-.75-.75Zm12.75 15.232a4.503 4.503 0 0 1 2.823-.971l6.927.047V4.5h-6.75a3 3 0 0 0-3 3ZM11.247 7.497a3 3 0 0 0-3-2.997H1.5V18h6.947c1.018 0 2.006.346 2.803.98Z';
+const BLOG_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${BLOG_ICON_PATH}" fill="currentColor"/></svg>`;
+const blogIconPath2D = typeof window.Path2D === 'function' ? new window.Path2D(BLOG_ICON_PATH) : null;
+
 const colorSchemeMQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : { matches: false };
 const reducedMotionMQ = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
@@ -348,6 +353,11 @@ const els = {
   scrollSpacer: document.getElementById('scroll-spacer'),
   a11yDecks: document.getElementById('a11y-decks'),
   a11yCards: document.getElementById('a11y-cards'),
+  headerGithubBtn: document.getElementById('header-github-btn') || document.querySelector('.header-github-btn'),
+  headerBlogSearch: document.getElementById('header-blog-search') || document.querySelector('.header-search'),
+  blogSpaHeader: document.getElementById('blog-spa-header'),
+  blogSpaPagination: document.getElementById('blog-spa-pagination'),
+  blogArticleView: document.getElementById('blog-article-view'),
   liveStatus: document.getElementById('live-status'),
   modal: document.getElementById('card-modal'),
   flipFloatWrap: document.getElementById('flip-float-wrap'),
@@ -362,9 +372,18 @@ let svgMountSeq = 0;
 
 const state = {
   data: null,
+  homeTitle: document.title || 'Martin Wimpress',
   themeMode: document.documentElement.dataset.themeMode || 'system',
   theme: document.documentElement.dataset.theme === 'latte' ? 'latte' : 'mocha',
   activeDeck: 'about',
+  blogMode: 'none', // 'none' | 'list' | 'article'
+  blogUrl: '',
+  blogCards: null,
+  blogNavSeq: 0,
+  recallWaiters: [],
+  chromaLoaded: false,
+  blogSearchIndex: null,
+  blogSearchPromise: null,
   modalOpen: false,
   modalPhase: 'closed', // 'closed' | 'flippingIn' | 'open' | 'flippingOut'
   modalAnimRaf: 0,
@@ -568,6 +587,9 @@ function deckItems(deckKey) {
     return (state.data.media || []).filter((item) => item && item.kind !== 'post');
   }
   if (deckKey === 'blog') {
+    if (state.blogMode === 'list' && Array.isArray(state.blogCards)) {
+      return state.blogCards;
+    }
     if (Array.isArray(state.data.blog) && state.data.blog.length > 0) {
       return state.data.blog;
     }
@@ -615,6 +637,9 @@ function applyThemeMode(mode, shouldAnnounce) {
   }
 
   syncThemeControls();
+  if (changed) {
+    syncGiscusTheme(nextTheme);
+  }
   if (changed && state.modalPhase !== 'closed') {
     cancelCardModal(false);
   }
@@ -1012,8 +1037,17 @@ function extractCardTopTrumpsModel(deckKey, item, p) {
     rows.push({ label: 'LATEST', value: latest && latest.episode ? `#${latest.episode}` : (latest && latest.age) || '—', valueColor: p.text });
     rows.push({ label: 'LISTEN', value: `${(item.subscribe_links || []).length || 1} feeds`, valueColor: p.linkText });
   } else if (item.kind === 'post') {
-    rows.push({ label: 'PUBLISHED', value: item.age || item.date_label || '—', valueColor: p.text });
-    rows.push({ label: 'SITE', value: mediaHostLabel(item, 'wimpys.world/blog'), valueColor: p.subtext });
+    const tags = Array.isArray(item.tags) ? item.tags.filter(Boolean) : [];
+    rows.push({ label: 'PUBLISHED', value: item.date_label || item.age || '—', valueColor: p.text });
+    if (tags.length > 0) {
+      rows.push({
+        label: 'TAGS',
+        value: tags.slice(0, 2).map((tag) => `#${tag}`).join(' '),
+        valueColor: p.subtext,
+      });
+    } else {
+      rows.push({ label: 'SITE', value: mediaHostLabel(item, 'wimpys.world/blog'), valueColor: p.subtext });
+    }
   } else if (item.kind === 'blog-hub') {
     const entries = item.entries || [];
     const latest = entries[0];
@@ -1132,6 +1166,15 @@ function drawCardFaceToCanvas(canvas, deckKey, item, p, artwork) {
     } else {
       ctx.drawImage(img, dx, dy, dw, dh);
     }
+  } else if (deckKey === 'blog' && blogIconPath2D) {
+    const iconBox = 44;
+    const iconScale = iconBox / 24;
+    ctx.save();
+    ctx.translate(artCx - iconBox / 2, artCy - iconBox / 2);
+    ctx.scale(iconScale, iconScale);
+    ctx.fillStyle = model.accent;
+    ctx.fill(blogIconPath2D);
+    ctx.restore();
   } else {
     // Crisp fallback initial badge while artwork loads
     roundedRectPath(ctx, artCx - 24, artCy - 24, 48, 48, 12);
@@ -2160,13 +2203,16 @@ function refreshPixiForTheme() {
     rec.shadowSprite.alpha = p.shadowAlpha;
     drawCardFaceToCanvas(rec.canvas, rec.deckKey, rec.item, p, null);
     rec.texture.source.update();
-    resolveCardArtwork(rec.deckKey, rec.item, p).then((art) => {
-      if (rec.destroyed || state.theme !== p.name) {
-        return;
-      }
-      drawCardFaceToCanvas(rec.canvas, rec.deckKey, rec.item, p, art);
-      rec.texture.source.update();
-    });
+    const alreadyPaintedBlogIcon = rec.deckKey === 'blog' && Boolean(blogIconPath2D) && !rec.item.cover_url && !rec.item.logo_svg && !rec.item.logo_data_uri;
+    if (!alreadyPaintedBlogIcon) {
+      resolveCardArtwork(rec.deckKey, rec.item, p).then((art) => {
+        if (rec.destroyed || state.theme !== p.name) {
+          return;
+        }
+        drawCardFaceToCanvas(rec.canvas, rec.deckKey, rec.item, p, art);
+        rec.texture.source.update();
+      });
+    }
   }
 }
 
@@ -2474,7 +2520,15 @@ function computeCardSlots(count) {
   const { viewportW, originY, deckH, effW, effH, cardGapX, cardGapY, cols } = state.layout;
   const effCols = Math.max(1, Math.min(cols, count));
   const rows = Math.ceil(count / effCols);
-  const cardsTopY = originY + DECK_STACK_MAX_LIFT + 8 + deckH + 30;
+  const dockBottomRel = DECK_STACK_MAX_LIFT + 8 + deckH;
+  let cardsTopY = originY + dockBottomRel + 30;
+
+  if (state.blogMode === 'list' && els.blogSpaHeader && !els.blogSpaHeader.hidden) {
+    const headerTopRel = dockBottomRel + 22;
+    els.blogSpaHeader.style.top = `${headerTopRel}px`;
+    const headerH = els.blogSpaHeader.offsetHeight || 38;
+    cardsTopY = originY + headerTopRel + headerH + 22;
+  }
 
   const slots = [];
   let maxBottom = cardsTopY + 180;
@@ -2501,7 +2555,13 @@ function computeCardSlots(count) {
     }
   }
 
-  const spacerHeight = Math.max(460, Math.ceil(maxBottom - originY + 42));
+  let spacerHeight = Math.max(460, Math.ceil(maxBottom - originY + 42));
+  if (state.blogMode === 'list' && els.blogSpaPagination && !els.blogSpaPagination.hidden) {
+    const pagTopRel = Math.ceil(maxBottom - originY + 26);
+    els.blogSpaPagination.style.top = `${pagTopRel}px`;
+    const pagH = els.blogSpaPagination.offsetHeight || 42;
+    spacerHeight = Math.max(460, pagTopRel + pagH + 40);
+  }
   if (els.scrollSpacer) {
     els.scrollSpacer.style.height = `${spacerHeight}px`;
   }
@@ -3180,6 +3240,15 @@ function dealDeck(deckKey) {
       }
     });
     btn.addEventListener('click', (ev) => {
+      if (deckKey === 'blog') {
+        const postURL = (rec.item && rec.item.url) || '/blog/';
+        if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) {
+          window.open(postURL, '_blank', 'noopener,noreferrer');
+          return;
+        }
+        navigateBlogSPA(postURL);
+        return;
+      }
       const byKeyboard = ev.detail === 0;
       triggerCardOpen(rec, btn, byKeyboard);
     });
@@ -3193,14 +3262,17 @@ function dealDeck(deckKey) {
     rec.btn = btn;
     state.cardRecords.push(rec);
 
-    // Async artwork hydration
-    resolveCardArtwork(deckKey, item, p).then((art) => {
-      if (rec.destroyed || state.theme !== p.name) {
-        return;
-      }
-      drawCardFaceToCanvas(rec.canvas, deckKey, item, p, art);
-      rec.texture.source.update();
-    });
+    // Async artwork hydration (Blog cards with Path2D already paint synchronously on frame 0)
+    const alreadyPaintedBlogIcon = deckKey === 'blog' && Boolean(blogIconPath2D) && !item.cover_url && !item.logo_svg && !item.logo_data_uri;
+    if (!alreadyPaintedBlogIcon) {
+      resolveCardArtwork(deckKey, item, p).then((art) => {
+        if (rec.destroyed || state.theme !== p.name) {
+          return;
+        }
+        drawCardFaceToCanvas(rec.canvas, deckKey, item, p, art);
+        rec.texture.source.update();
+      });
+    }
   });
 }
 
@@ -3213,7 +3285,7 @@ function buildCardAriaLabel(deckKey, item) {
     return `${item.title} (${item.category || 'Link'})${item.badge ? `, ${item.badge}` : ''}. Open details.`;
   }
   if (deckKey === 'blog') {
-    return `${item.title} (${item.category || 'Blog'})${item.badge ? `, ${item.badge}` : ''}. Open details.`;
+    return `${item.title} (${item.category || 'Blog'})${item.badge ? `, ${item.badge}` : ''}. Read post.`;
   }
   return `${item.title} (${item.category || 'Media'})${item.badge ? `, ${item.badge}` : ''}. Open details.`;
 }
@@ -3324,44 +3396,853 @@ function announceDeckSwitch(deckKey) {
   announce(`Dealt ${meta ? meta.label : deckKey} deck, ${deckItems(deckKey).length} cards.`);
 }
 
+// ---------------------------------------------------------------------------
+// Persistent SPA Blog shell (same-origin fetch + pushState inside live PixiJS)
+// ---------------------------------------------------------------------------
+
+const NON_HTML_BLOG_EXT_RE = /\.(xml|json|rss|atom|txt|pdf|png|jpe?g|webp|gif|svg|ico|zip|gz|tar|mp3|mp4|webm)$/i;
+const VALID_BLOG_ACCENTS = new Set(['mauve', 'blue', 'peach', 'green', 'teal', 'pink', 'yellow', 'lavender', 'sapphire']);
+
+function syncBlogHeaderChrome(isBlog) {
+  if (els.headerGithubBtn) {
+    els.headerGithubBtn.hidden = Boolean(isBlog);
+  }
+  if (els.headerBlogSearch) {
+    els.headerBlogSearch.hidden = !isBlog;
+  }
+}
+
+function setArticleModeSpacerHeight() {
+  if (!els.scrollSpacer) {
+    return;
+  }
+  els.scrollSpacer.classList.add('is-article-mode');
+  const dockOnlyHeight = Math.ceil(DECK_STACK_MAX_LIFT + 8 + state.layout.deckH + 18);
+  els.scrollSpacer.style.height = `${dockOnlyHeight}px`;
+}
+
+function defaultBlogDeckCount() {
+  if (state.data && Array.isArray(state.data.blog) && state.data.blog.length > 0) {
+    return state.data.blog.length;
+  }
+  if (state.data && Array.isArray(state.data.media)) {
+    return state.data.media.filter((item) => item && item.kind === 'post').length;
+  }
+  return 0;
+}
+
+function exitBlogSPAViews() {
+  if (els.blogSpaHeader) {
+    els.blogSpaHeader.hidden = true;
+    els.blogSpaHeader.textContent = '';
+    els.blogSpaHeader.style.top = '';
+  }
+  if (els.blogSpaPagination) {
+    els.blogSpaPagination.hidden = true;
+    els.blogSpaPagination.textContent = '';
+    els.blogSpaPagination.style.top = '';
+  }
+  if (els.blogArticleView) {
+    els.blogArticleView.hidden = true;
+    els.blogArticleView.textContent = '';
+  }
+  if (els.scrollSpacer) {
+    els.scrollSpacer.classList.remove('is-article-mode');
+  }
+  state.blogMode = 'none';
+  state.blogUrl = '';
+  state.blogCards = null;
+  document.title = state.homeTitle;
+  syncBlogHeaderChrome(false);
+
+  const blogDeck = findDeckRecord('blog');
+  if (blogDeck) {
+    const baseCount = defaultBlogDeckCount();
+    if (baseCount > 0) {
+      blogDeck.totalCount = baseCount;
+      blogDeck.remainingCount = Math.min(baseCount, blogDeck.remainingCount);
+    }
+  }
+}
+
+function waitForRecallComplete() {
+  const isRecalling = state.recallingCards.length > 0 || state.recallingScrabbleTiles.length > 0;
+  if (!isRecalling || isReducedMotion()) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    state.recallWaiters.push(resolve);
+  });
+}
+
+function resolveRecallWaiters() {
+  if (state.recallWaiters.length === 0) {
+    return;
+  }
+  const waiters = state.recallWaiters.splice(0, state.recallWaiters.length);
+  for (const fn of waiters) {
+    fn();
+  }
+}
+
+function isBlogSPANavigableURL(rawURL) {
+  try {
+    const parsed = new URL(String(rawURL || ''), window.location.origin);
+    if (parsed.origin !== window.location.origin) {
+      return { ok: false, url: parsed, pathWithSearchHash: '' };
+    }
+    const pathname = parsed.pathname || '/';
+    const isBlogPath = pathname === '/blog' || pathname.startsWith('/blog/');
+    if (!isBlogPath || NON_HTML_BLOG_EXT_RE.test(pathname)) {
+      return { ok: false, url: parsed, pathWithSearchHash: '' };
+    }
+    return {
+      ok: true,
+      url: parsed,
+      pathWithSearchHash: pathname + parsed.search + parsed.hash,
+    };
+  } catch (_) {
+    return { ok: false, url: null, pathWithSearchHash: '' };
+  }
+}
+
+function ensureChromaStylesheet() {
+  if (state.chromaLoaded || document.querySelector('link[data-spa-chroma="true"], link[href*="/blog/css/chroma.css"]')) {
+    state.chromaLoaded = true;
+    return;
+  }
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = '/blog/css/chroma.css';
+  link.dataset.spaChroma = 'true';
+  document.head.appendChild(link);
+  state.chromaLoaded = true;
+}
+
+function resolveRelativeAttrURL(rawVal, baseURL) {
+  const trimmed = String(rawVal || '').trim();
+  if (!trimmed || trimmed.startsWith('#') || /^(?:https?:|mailto:|tel:|data:|blob:|javascript:)/i.test(trimmed)) {
+    return rawVal;
+  }
+  try {
+    const resolved = new URL(trimmed, baseURL);
+    if (resolved.origin === window.location.origin) {
+      return resolved.pathname + resolved.search + resolved.hash;
+    }
+    return resolved.href;
+  } catch (_) {
+    return rawVal;
+  }
+}
+
+function sanitizeAndResolveTree(root, baseURL) {
+  if (!root || typeof root.querySelectorAll !== 'function') {
+    return;
+  }
+  for (const unwanted of Array.from(root.querySelectorAll('script, noscript, style, .deck-dock, #pixi-dock-slot'))) {
+    unwanted.remove();
+  }
+  for (const node of Array.from(root.querySelectorAll('*'))) {
+    for (const attr of Array.from(node.attributes)) {
+      if (/^on/i.test(attr.name)) {
+        node.removeAttribute(attr.name);
+      }
+    }
+    if (node.hasAttribute('href')) {
+      node.setAttribute('href', resolveRelativeAttrURL(node.getAttribute('href'), baseURL));
+    }
+    if (node.hasAttribute('src')) {
+      node.setAttribute('src', resolveRelativeAttrURL(node.getAttribute('src'), baseURL));
+    }
+    if (node.hasAttribute('poster')) {
+      node.setAttribute('poster', resolveRelativeAttrURL(node.getAttribute('poster'), baseURL));
+    }
+    if (node.hasAttribute('srcset')) {
+      const resolvedSet = String(node.getAttribute('srcset') || '')
+        .split(',')
+        .map((entry) => {
+          const parts = entry.trim().split(/\s+/);
+          if (!parts[0]) {
+            return entry;
+          }
+          parts[0] = resolveRelativeAttrURL(parts[0], baseURL);
+          return parts.join(' ');
+        })
+        .join(', ');
+      node.setAttribute('srcset', resolvedSet);
+    }
+  }
+}
+
+function copyTextToClipboard(text) {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    return navigator.clipboard.writeText(text);
+  }
+  return new Promise((resolve, reject) => {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.top = '-9999px';
+    document.body.appendChild(area);
+    area.select();
+    try {
+      document.execCommand('copy');
+      resolve();
+    } catch (err) {
+      reject(err);
+    } finally {
+      document.body.removeChild(area);
+    }
+  });
+}
+
+function detectCodeLang(codeEl) {
+  if (!codeEl) {
+    return 'text';
+  }
+  const dataLang = codeEl.getAttribute('data-lang');
+  if (dataLang) {
+    return dataLang;
+  }
+  const match = String(codeEl.className || '').match(/\blanguage-([a-z0-9_+-]+)\b/i);
+  return (match && match[1]) ? match[1] : 'text';
+}
+
+function wireCodeCopyButton(btn, container, codeEl) {
+  if (!btn || btn.dataset.copyWired === '1') {
+    return;
+  }
+  btn.dataset.copyWired = '1';
+  let resetTimer = 0;
+  btn.addEventListener('click', () => {
+    const raw = codeEl ? codeEl.textContent : container.textContent;
+    copyTextToClipboard(raw || '')
+      .then(() => {
+        btn.textContent = 'Copied';
+        btn.dataset.copied = 'true';
+        window.clearTimeout(resetTimer);
+        resetTimer = window.setTimeout(() => {
+          btn.textContent = 'Copy';
+          delete btn.dataset.copied;
+        }, 1800);
+      })
+      .catch(() => {
+        btn.textContent = 'Failed';
+        window.clearTimeout(resetTimer);
+        resetTimer = window.setTimeout(() => {
+          btn.textContent = 'Copy';
+        }, 1800);
+      });
+  });
+}
+
+function enhanceCodeBlocks(root) {
+  if (!root || typeof root.querySelectorAll !== 'function') {
+    return;
+  }
+  for (const block of Array.from(root.querySelectorAll('.prose .highlight'))) {
+    const codeEl = block.querySelector('pre code') || block.querySelector('code');
+    let btn = block.querySelector('.code-copy-btn');
+    if (!btn) {
+      const lang = detectCodeLang(codeEl);
+      const header = el('div', 'code-header');
+      header.appendChild(el('span', 'code-lang', lang));
+      btn = el('button', 'code-copy-btn', 'Copy');
+      btn.type = 'button';
+      btn.setAttribute('aria-label', `Copy ${lang} code to clipboard`);
+      header.appendChild(btn);
+      block.insertBefore(header, block.firstChild);
+    }
+    wireCodeCopyButton(btn, block, codeEl);
+  }
+  for (const btn of Array.from(root.querySelectorAll('.code-copy-btn'))) {
+    const parentBlock = btn.closest('.highlight, pre') || btn.parentElement;
+    const codeEl = parentBlock ? (parentBlock.querySelector('pre code') || parentBlock.querySelector('code')) : null;
+    wireCodeCopyButton(btn, parentBlock || root, codeEl);
+  }
+}
+
+function syncGiscusTheme(themeName) {
+  const giscusTheme = themeName === 'latte' ? 'catppuccin_latte' : 'catppuccin_mocha';
+  const iframe = document.querySelector('iframe.giscus-frame');
+  if (iframe && iframe.contentWindow) {
+    try {
+      iframe.contentWindow.postMessage({ giscus: { setConfig: { theme: giscusTheme } } }, 'https://giscus.app');
+    } catch (_) {
+      // Ignore cross-origin postMessage issues.
+    }
+  }
+}
+
+function mountGiscusInView(root) {
+  if (!root) {
+    return;
+  }
+  const container = root.querySelector('#giscus-container');
+  if (!container || container.dataset.giscusMounted === '1') {
+    return;
+  }
+  const giscusTheme = state.theme === 'latte' ? 'catppuccin_latte' : 'catppuccin_mocha';
+  const script = document.createElement('script');
+  script.src = 'https://giscus.app/client.js';
+  script.async = true;
+  script.crossOrigin = 'anonymous';
+  const attrs = [
+    'data-repo',
+    'data-repo-id',
+    'data-category',
+    'data-category-id',
+    'data-mapping',
+    'data-strict',
+    'data-reactions-enabled',
+    'data-emit-metadata',
+    'data-input-position',
+    'data-lang',
+  ];
+  for (const name of attrs) {
+    const val = container.getAttribute(name);
+    if (val !== null) {
+      script.setAttribute(name, val);
+    }
+  }
+  script.setAttribute('data-theme', giscusTheme);
+  container.dataset.giscusMounted = '1';
+  container.appendChild(script);
+}
+
+function loadBlogSearchIndex(indexURL) {
+  if (Array.isArray(state.blogSearchIndex)) {
+    return Promise.resolve(state.blogSearchIndex);
+  }
+  if (!state.blogSearchPromise) {
+    state.blogSearchPromise = fetch(indexURL || '/blog/index.json', { credentials: 'same-origin' })
+      .then((resp) => {
+        if (!resp.ok) {
+          throw new Error(`HTTP ${resp.status}`);
+        }
+        return resp.json();
+      })
+      .then((data) => {
+        state.blogSearchIndex = Array.isArray(data) ? data : [];
+        return state.blogSearchIndex;
+      })
+      .catch(() => {
+        state.blogSearchPromise = null;
+        return null;
+      });
+  }
+  return state.blogSearchPromise;
+}
+
+function renderSPASearchCard(item) {
+  const accent = VALID_BLOG_ACCENTS.has(String(item.accent || '').toLowerCase()) ? String(item.accent).toLowerCase() : 'mauve';
+  const label = item.label || ((Array.isArray(item.categories) && item.categories[0]) || 'Post');
+  const href = String(item.permalink || '/blog/');
+  const card = el('article', 'post-card');
+  card.dataset.accent = accent;
+
+  const head = el('div', 'post-card-head');
+  const badgeWrap = el('div', 'post-card-badge');
+  badgeWrap.appendChild(el('span', 'card-label-pill', label));
+  head.appendChild(badgeWrap);
+  if (item.readingTime) {
+    head.appendChild(el('span', 'post-card-index', `${item.readingTime} min read`));
+  }
+  card.appendChild(head);
+
+  const titleEl = el('h2', 'post-card-title');
+  const link = el('a', 'post-card-link', item.title || 'Post');
+  link.href = href;
+  titleEl.appendChild(link);
+  card.appendChild(titleEl);
+
+  if (item.summary) {
+    card.appendChild(el('p', 'post-card-summary', item.summary));
+  }
+
+  const foot = el('div', 'post-card-foot');
+  const tagsEl = el('div', 'post-card-tags');
+  const tags = Array.isArray(item.tags) ? item.tags.slice(0, 3) : [];
+  for (const tag of tags) {
+    const slug = encodeURIComponent(String(tag).toLowerCase().replace(/\s+/g, '-'));
+    const pill = el('a', 'tag-pill', tag);
+    pill.href = `/blog/tags/${slug}/`;
+    tagsEl.appendChild(pill);
+  }
+  foot.appendChild(tagsEl);
+
+  if (item.date) {
+    const corner = el('div', 'post-card-corner');
+    const time = el('time', 'post-card-date', item.date);
+    time.setAttribute('datetime', item.date);
+    corner.appendChild(time);
+    foot.appendChild(corner);
+  }
+  card.appendChild(foot);
+  return card;
+}
+
+function hydrateSPASearch(root, targetURL) {
+  if (!root) {
+    return;
+  }
+  const input = root.querySelector('#search-input');
+  const resultsEl = root.querySelector('#search-results');
+  const statusEl = root.querySelector('#search-status');
+  const fallbackEl = root.querySelector('#search-fallback');
+  if (!input || !resultsEl || !statusEl) {
+    return;
+  }
+
+  const indexURL = input.getAttribute('data-index-url') || '/blog/index.json';
+  const initialQuery = (targetURL && targetURL.searchParams.get('q')) || '';
+  if (initialQuery) {
+    input.value = initialQuery;
+  }
+
+  let posts = null;
+  const runSearch = (rawQuery, syncURL) => {
+    const trimmed = String(rawQuery || '').trim();
+    if (syncURL && window.history && typeof window.history.replaceState === 'function') {
+      const next = trimmed ? `/blog/search/?q=${encodeURIComponent(trimmed)}` : '/blog/search/';
+      window.history.replaceState({ spa: 'blog', url: next }, '', next);
+      state.blogUrl = next;
+    }
+
+    if (!Array.isArray(posts)) {
+      statusEl.textContent = 'Loading search index...';
+      return;
+    }
+    if (!trimmed) {
+      resultsEl.textContent = '';
+      statusEl.textContent = `Type to search across ${posts.length} posts.`;
+      if (fallbackEl) {
+        fallbackEl.hidden = false;
+      }
+      return;
+    }
+
+    const terms = trimmed.toLowerCase().split(/\s+/).filter(Boolean);
+    const scored = [];
+    for (const post of posts) {
+      const title = String(post.title || '').toLowerCase();
+      const tagsStr = Array.isArray(post.tags) ? post.tags.join(' ').toLowerCase() : '';
+      const catsStr = Array.isArray(post.categories) ? post.categories.join(' ').toLowerCase() : '';
+      const summary = String(post.summary || '').toLowerCase();
+      const contents = String(post.contents || '').toLowerCase();
+      const haystack = `${title} ${tagsStr} ${catsStr} ${summary} ${contents}`;
+      let score = 0;
+      let matchedAll = true;
+      for (const term of terms) {
+        if (!haystack.includes(term)) {
+          matchedAll = false;
+          break;
+        }
+        if (title.includes(term)) {
+          score += 6;
+        }
+        if (tagsStr.includes(term)) {
+          score += 4;
+        }
+        if (catsStr.includes(term)) {
+          score += 2;
+        }
+        if (summary.includes(term)) {
+          score += 2;
+        }
+        if (contents.includes(term)) {
+          score += 1;
+        }
+      }
+      if (matchedAll) {
+        scored.push({ post, score });
+      }
+    }
+    scored.sort((a, b) => b.score - a.score);
+    const hits = scored.slice(0, 36);
+
+    resultsEl.textContent = '';
+    if (hits.length === 0) {
+      statusEl.textContent = `No posts matched "${trimmed}".`;
+      if (fallbackEl) {
+        fallbackEl.hidden = false;
+      }
+      return;
+    }
+    if (fallbackEl) {
+      fallbackEl.hidden = true;
+    }
+    statusEl.textContent = `${hits.length} ${hits.length === 1 ? 'matching post' : 'matching posts'} for "${trimmed}".`;
+    const frag = document.createDocumentFragment();
+    for (const entry of hits) {
+      frag.appendChild(renderSPASearchCard(entry.post));
+    }
+    resultsEl.appendChild(frag);
+  };
+
+  let debounceTimer = 0;
+  input.addEventListener('input', () => {
+    window.clearTimeout(debounceTimer);
+    debounceTimer = window.setTimeout(() => {
+      runSearch(input.value, true);
+    }, 100);
+  });
+
+  loadBlogSearchIndex(indexURL).then((loaded) => {
+    if (!input.isConnected) {
+      return;
+    }
+    if (!Array.isArray(loaded)) {
+      statusEl.textContent = 'Search index unavailable.';
+      return;
+    }
+    posts = loaded;
+    runSearch(input.value, false);
+  });
+}
+
+function blogJSONToCardModel(raw, idx) {
+  const tags = Array.isArray(raw && raw.tags) ? raw.tags.filter(Boolean) : [];
+  const readTime = Number(raw && raw.readTime) || 0;
+  const accent = String((raw && raw.accent) || 'peach').toLowerCase().trim();
+  return {
+    id: (raw && raw.id) || `post-${idx}`,
+    kind: 'post',
+    title: String((raw && raw.title) || 'Blog Post'),
+    summary: String((raw && raw.description) || ''),
+    url: String((raw && raw.url) || '/blog/'),
+    date_label: String((raw && (raw.date || raw.dateISO)) || ''),
+    read_time_minutes: readTime,
+    badge: readTime > 0 ? `${readTime} min read` : 'Blog',
+    category: String((raw && raw.label) || 'Blog'),
+    accent: accent || 'peach',
+    tags,
+    icon_svg: BLOG_ICON_SVG,
+  };
+}
+
+function fetchBlogHTML(url) {
+  return fetch(url, { credentials: 'same-origin' }).then((resp) => {
+    if (!resp.ok) {
+      throw new Error(`HTTP ${resp.status}`);
+    }
+    return resp.text();
+  });
+}
+
+function interceptBlogSPAClick(ev) {
+  if (ev.defaultPrevented || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || ev.button !== 0) {
+    return;
+  }
+  const target = ev.target instanceof Element ? ev.target : (ev.target && ev.target.parentElement);
+  const anchor = target ? target.closest('a[href]') : null;
+  if (!anchor || anchor.hasAttribute('download') || (anchor.target && anchor.target !== '_self')) {
+    return;
+  }
+  const rawHref = anchor.getAttribute('href') || '';
+  if (!rawHref || rawHref.startsWith('#')) {
+    return;
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(anchor.href, window.location.href);
+  } catch (_) {
+    return;
+  }
+  if (parsed.origin !== window.location.origin) {
+    return;
+  }
+  if (parsed.pathname === window.location.pathname && parsed.search === window.location.search && parsed.hash) {
+    return;
+  }
+
+  const blogNav = isBlogSPANavigableURL(parsed.href);
+  if (blogNav.ok) {
+    ev.preventDefault();
+    navigateBlogSPA(blogNav.pathWithSearchHash, { push: true });
+    return;
+  }
+
+  if (parsed.pathname === '/' || parsed.pathname === '/index.html') {
+    ev.preventDefault();
+    const deckKey = normalizeDeckKey(parsed.hash) || 'about';
+    switchDeck(deckKey);
+  }
+}
+
+async function navigateBlogSPA(url, opts) {
+  const options = opts || {};
+  const shouldPush = options.push !== false;
+  const navInfo = isBlogSPANavigableURL(url);
+  if (!navInfo.ok) {
+    window.location.assign(url);
+    return;
+  }
+
+  const navTarget = navInfo.pathWithSearchHash;
+  const seq = ++state.blogNavSeq;
+
+  stopActiveMediaPlayer();
+  if (state.modalPhase !== 'closed') {
+    cancelCardModal(false);
+  }
+
+  const blogDeck = findDeckRecord('blog');
+  if (blogDeck && !isReducedMotion()) {
+    blogDeck.pressBounce = 1;
+  }
+
+  state.pendingDeck = 'blog';
+  updateDeckSelectionStyles();
+  syncBlogHeaderChrome(true);
+
+  const fetchPromise = options.prefetchedPromise || fetchBlogHTML(navTarget);
+
+  if (state.cardRecords.length > 0 || state.scrabbleTiles.length > 0) {
+    recallCurrentCards();
+  }
+
+  let htmlText;
+  try {
+    const results = await Promise.all([fetchPromise, waitForRecallComplete()]);
+    htmlText = results[0];
+  } catch (_) {
+    if (seq !== state.blogNavSeq) {
+      return;
+    }
+    window.location.assign(navTarget);
+    return;
+  }
+
+  if (seq !== state.blogNavSeq) {
+    return;
+  }
+
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(htmlText, 'text/html');
+  resolveDocumentURLsInPlace(doc, navInfo.url);
+
+  const pageTitle = String(doc.title || '').trim() || state.homeTitle;
+  document.title = pageTitle;
+
+  const currentLoc = window.location.pathname + window.location.search + window.location.hash;
+  try {
+    if (shouldPush && currentLoc !== navTarget && window.history && typeof window.history.pushState === 'function') {
+      window.history.pushState({ spa: 'blog', url: navTarget }, '', navTarget);
+    } else if (options.replace && window.history && typeof window.history.replaceState === 'function') {
+      window.history.replaceState({ spa: 'blog', url: navTarget }, '', navTarget);
+    }
+  } catch (_) {
+    // Ignore history API restrictions in opaque origins.
+  }
+
+  let parsedCards = null;
+  const cardsNode = doc.getElementById('blog-cards-data');
+  if (cardsNode && cardsNode.textContent) {
+    try {
+      const candidate = JSON.parse(cardsNode.textContent);
+      if (Array.isArray(candidate) && candidate.length > 0) {
+        parsedCards = candidate;
+      }
+    } catch (_) {
+      parsedCards = null;
+    }
+  }
+
+  if (parsedCards) {
+    // Case A: List / pagination / taxonomy term page -> deal floating Blog cards inside live PixiJS stage.
+    if (els.blogArticleView) {
+      els.blogArticleView.hidden = true;
+      els.blogArticleView.textContent = '';
+    }
+    if (els.scrollSpacer) {
+      els.scrollSpacer.classList.remove('is-article-mode');
+    }
+
+    const sectionHead = doc.querySelector('.section-head, .section-header');
+    if (els.blogSpaHeader) {
+      els.blogSpaHeader.textContent = '';
+      if (sectionHead) {
+        const clonedHead = sectionHead.cloneNode(true);
+        sanitizeAndResolveTree(clonedHead, navInfo.url);
+        els.blogSpaHeader.appendChild(document.importNode(clonedHead, true));
+        els.blogSpaHeader.hidden = false;
+      } else {
+        els.blogSpaHeader.hidden = true;
+      }
+    }
+
+    const paginationNode = doc.querySelector('nav[aria-label="Pagination"]') || doc.querySelector('.pagination');
+    if (els.blogSpaPagination) {
+      els.blogSpaPagination.textContent = '';
+      if (paginationNode) {
+        const clonedPag = paginationNode.cloneNode(true);
+        sanitizeAndResolveTree(clonedPag, navInfo.url);
+        els.blogSpaPagination.appendChild(document.importNode(clonedPag, true));
+        els.blogSpaPagination.hidden = false;
+      } else {
+        els.blogSpaPagination.hidden = true;
+      }
+    }
+
+    state.blogCards = parsedCards.map(blogJSONToCardModel);
+    state.blogMode = 'list';
+    state.blogUrl = navTarget;
+    state.activeDeck = 'blog';
+    state.pendingDeck = null;
+    state.chainDelay = 0;
+
+    if (blogDeck) {
+      blogDeck.totalCount = state.blogCards.length;
+    }
+    updateDeckSelectionStyles();
+    dealDeck('blog');
+
+    if (window.scrollY > 0) {
+      window.scrollTo(0, 0);
+    }
+    announce(`${pageTitle}, ${state.blogCards.length} ${state.blogCards.length === 1 ? 'post' : 'posts'}.`);
+    return;
+  }
+
+  // Case B: Article / taxonomy index / search / non-card page -> mount below live 5-deck dock.
+  if (els.blogSpaHeader) {
+    els.blogSpaHeader.hidden = true;
+    els.blogSpaHeader.textContent = '';
+    els.blogSpaHeader.style.top = '';
+  }
+  if (els.blogSpaPagination) {
+    els.blogSpaPagination.hidden = true;
+    els.blogSpaPagination.textContent = '';
+    els.blogSpaPagination.style.top = '';
+  }
+  for (const old of state.cardRecords) {
+    destroyCardRecord(old);
+  }
+  state.cardRecords = [];
+  for (const oldTile of state.scrabbleTiles) {
+    destroyScrabbleTile(oldTile);
+  }
+  state.scrabbleTiles = [];
+  if (els.a11yCards) {
+    els.a11yCards.textContent = '';
+  }
+
+  ensureChromaStylesheet();
+
+  const sourceMain = doc.querySelector('main') || doc.body;
+  const fragment = document.createDocumentFragment();
+  if (sourceMain) {
+    const wrapper = doc.createElement('div');
+    for (const child of Array.from(sourceMain.childNodes)) {
+      wrapper.appendChild(child.cloneNode(true));
+    }
+    sanitizeAndResolveTree(wrapper, navInfo.url);
+    while (wrapper.firstChild) {
+      fragment.appendChild(document.importNode(wrapper.firstChild, true));
+    }
+  }
+
+  state.blogMode = 'article';
+  state.blogUrl = navTarget;
+  state.blogCards = null;
+  state.activeDeck = 'blog';
+  state.pendingDeck = null;
+  state.chainDelay = 0;
+
+  const p = palette();
+  for (const drec of state.deckRecords) {
+    drec.remainingCount = drec.deck.key === 'blog' ? 0 : drec.totalCount;
+    redrawDeckRecordTextures(drec, p);
+    syncDeckVisual(drec, p, 0, true);
+  }
+  updateDeckSelectionStyles();
+  setArticleModeSpacerHeight();
+
+  if (els.blogArticleView) {
+    els.blogArticleView.textContent = '';
+    els.blogArticleView.appendChild(fragment);
+    els.blogArticleView.hidden = false;
+    enhanceCodeBlocks(els.blogArticleView);
+    mountGiscusInView(els.blogArticleView);
+    hydrateSPASearch(els.blogArticleView, navInfo.url);
+  }
+
+  if (navInfo.url.hash) {
+    const anchorTarget = document.getElementById(navInfo.url.hash.slice(1));
+    if (anchorTarget && typeof anchorTarget.scrollIntoView === 'function') {
+      anchorTarget.scrollIntoView();
+    } else {
+      window.scrollTo(0, 0);
+    }
+  } else {
+    window.scrollTo(0, 0);
+  }
+  announce(pageTitle);
+}
+
+function resolveDocumentURLsInPlace(doc, baseURL) {
+  if (!doc || !doc.body) {
+    return;
+  }
+  for (const elNode of Array.from(doc.querySelectorAll('a[href], img[src], source[src], video[poster]'))) {
+    if (elNode.hasAttribute('href')) {
+      elNode.setAttribute('href', resolveRelativeAttrURL(elNode.getAttribute('href'), baseURL));
+    }
+    if (elNode.hasAttribute('src')) {
+      elNode.setAttribute('src', resolveRelativeAttrURL(elNode.getAttribute('src'), baseURL));
+    }
+    if (elNode.hasAttribute('poster')) {
+      elNode.setAttribute('poster', resolveRelativeAttrURL(elNode.getAttribute('poster'), baseURL));
+    }
+  }
+}
+
 function switchDeck(deckKey, opts) {
   if (!DECKS.some((d) => d.key === deckKey)) {
     return;
   }
   if (deckKey === 'blog') {
-    stopActiveMediaPlayer();
-    if (state.modalPhase !== 'closed') {
-      cancelCardModal(false);
+    const isRecalling = state.recallingCards.length > 0 || state.recallingScrabbleTiles.length > 0;
+    const alreadyOnBlogHome = state.activeDeck === 'blog'
+      && state.blogMode === 'list'
+      && (state.blogUrl === '/blog/' || state.blogUrl === '/blog')
+      && state.cardRecords.length > 0
+      && !isRecalling
+      && !state.pendingDeck;
+    if (alreadyOnBlogHome) {
+      return;
     }
-    const targetDeck = findDeckRecord('blog');
-    if (targetDeck && !isReducedMotion()) {
-      targetDeck.pressBounce = 1;
-    }
-    if (!isReducedMotion()) {
-      if (state.cardRecords.length > 0 || state.scrabbleTiles.length > 0) {
-        state.pendingDeck = 'blog';
-        updateDeckSelectionStyles();
-        recallCurrentCards();
-        if (state.recallingCards.length > 0 || state.recallingScrabbleTiles.length > 0) {
-          return;
-        }
-        state.pendingDeck = null;
-      } else if (
-        state.recallingCards.length > 0
-        || state.recallingScrabbleTiles.length > 0
-        || state.pendingDeck === 'blog'
-      ) {
-        state.pendingDeck = 'blog';
-        updateDeckSelectionStyles();
-        return;
-      }
-    }
-    window.location.assign('/blog/');
+    navigateBlogSPA('/blog/', { push: !opts || opts.syncHash !== false });
     return;
   }
-  if (!opts || opts.syncHash !== false) {
+
+  const leavingBlog = state.activeDeck === 'blog'
+    || state.pendingDeck === 'blog'
+    || state.blogMode !== 'none'
+    || window.location.pathname.startsWith('/blog');
+
+  // Invalidate any in-flight blog SPA fetch before switching decks.
+  state.blogNavSeq += 1;
+
+  if (leavingBlog) {
+    exitBlogSPAViews();
+    if (!opts || opts.syncHash !== false) {
+      const targetURL = deckKey === 'about' ? '/' : `/#${deckKey}`;
+      try {
+        if (window.history && typeof window.history.pushState === 'function') {
+          window.history.pushState({ spa: 'deck', deck: deckKey }, '', targetURL);
+        }
+      } catch (_) {
+        // Ignore history API restrictions in opaque origins.
+      }
+    }
+  } else if (!opts || opts.syncHash !== false) {
     syncDeckHash(deckKey);
   }
+
   if (state.modalPhase !== 'closed') {
     cancelCardModal(false);
   }
@@ -3374,11 +4255,11 @@ function switchDeck(deckKey, opts) {
   // Clicking the already-active dealt deck while idle is a calm no-op.
   const hasActiveStageItems = state.cardRecords.length > 0 || state.scrabbleTiles.length > 0;
   const isRecalling = state.recallingCards.length > 0 || state.recallingScrabbleTiles.length > 0;
-  if (deckKey === state.activeDeck && !isRecalling && !state.pendingDeck && hasActiveStageItems) {
+  if (!leavingBlog && deckKey === state.activeDeck && !isRecalling && !state.pendingDeck && hasActiveStageItems) {
     return;
   }
 
-  const wasSame = effectiveDeckKey() === deckKey;
+  const wasSame = !leavingBlog && effectiveDeckKey() === deckKey;
   state.pendingDeck = deckKey;
   updateDeckSelectionStyles();
 
@@ -3437,21 +4318,28 @@ function relayoutScene() {
   if (state.recallingCards.length > 0 || state.recallingScrabbleTiles.length > 0) {
     flushRecallingCards();
   }
+  resolveRecallWaiters();
   const queued = state.pendingDeck;
-  state.pendingDeck = null;
+  if (queued !== 'blog') {
+    state.pendingDeck = null;
+  }
   state.chainDelay = 0;
 
   measureLayout();
   buildDecks(true);
 
   if (queued === 'blog') {
-    window.location.assign('/blog/');
     return;
   }
 
   if (queued) {
     state.activeDeck = queued;
     dealDeck(queued);
+    return;
+  }
+
+  if (state.blogMode === 'article') {
+    setArticleModeSpacerHeight();
     return;
   }
 
@@ -3665,18 +4553,17 @@ function onTick(ticker) {
   }
 
   // Chain the newly requested deck deal once all recalled cards/tiles land in their home deck
-  if (state.recallingCards.length === 0 && state.recallingScrabbleTiles.length === 0 && state.pendingDeck) {
+  if (state.recallingCards.length === 0 && state.recallingScrabbleTiles.length === 0) {
     if (state.chainDelay > 0) {
       state.chainDelay -= dt;
     } else {
-      const nextDeck = state.pendingDeck;
-      state.pendingDeck = null;
-      if (nextDeck === 'blog') {
-        window.location.assign('/blog/');
-        return;
+      resolveRecallWaiters();
+      if (state.pendingDeck && state.pendingDeck !== 'blog') {
+        const nextDeck = state.pendingDeck;
+        state.pendingDeck = null;
+        state.activeDeck = nextDeck;
+        dealDeck(nextDeck);
       }
-      state.activeDeck = nextDeck;
-      dealDeck(nextDeck);
     }
   }
 
@@ -5610,15 +6497,13 @@ function bindEvents() {
   window.addEventListener('beforeunload', stopActiveMediaPlayer);
 
   window.addEventListener('pageshow', (ev) => {
-    if (!ev.persisted || !state.app) {
+    if (!ev.persisted || !state.app || state.blogMode === 'article') {
       return;
     }
     const stageEmpty = state.cardRecords.length === 0 && state.scrabbleTiles.length === 0;
     const isRecalling = state.recallingCards.length > 0 || state.recallingScrabbleTiles.length > 0;
     if (stageEmpty && !isRecalling) {
-      const restoreDeck = state.activeDeck && state.activeDeck !== 'blog'
-        ? state.activeDeck
-        : (normalizeDeckKey(state.data && state.data.default_deck) || 'about');
+      const restoreDeck = state.activeDeck || (normalizeDeckKey(state.data && state.data.default_deck) || 'about');
       state.pendingDeck = null;
       state.chainDelay = 0;
       state.hoveredDeckKey = null;
@@ -5628,20 +6513,54 @@ function bindEvents() {
     }
   });
 
+  window.addEventListener('popstate', () => {
+    if (window.location.pathname.startsWith('/blog')) {
+      const target = window.location.pathname + window.location.search + window.location.hash;
+      navigateBlogSPA(target, { push: false });
+      return;
+    }
+    const target = normalizeDeckKey(window.location.hash)
+      || normalizeDeckKey(state.data && state.data.default_deck)
+      || 'about';
+    if (target === 'blog') {
+      navigateBlogSPA('/blog/', { push: false, replace: true });
+      return;
+    }
+    switchDeck(target, { syncHash: false });
+  });
+
   window.addEventListener('hashchange', () => {
+    if (window.location.pathname.startsWith('/blog')) {
+      return;
+    }
     const rawHash = String(window.location.hash || '').replace(/^#/, '').trim();
     const target = rawHash
       ? normalizeDeckKey(rawHash)
       : (normalizeDeckKey(state.data && state.data.default_deck) || 'about');
     if (target === 'blog') {
-      stopActiveMediaPlayer();
-      window.location.replace('/blog/');
+      navigateBlogSPA('/blog/', { push: false, replace: true });
       return;
     }
     if (target && target !== effectiveDeckKey()) {
       switchDeck(target, { syncHash: false });
     }
   });
+
+  if (els.headerBlogSearch) {
+    els.headerBlogSearch.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const input = els.headerBlogSearch.querySelector('input[name="q"]');
+      const q = input ? String(input.value || '').trim() : '';
+      const target = q ? `/blog/search/?q=${encodeURIComponent(q)}` : '/blog/search/';
+      navigateBlogSPA(target, { push: true });
+    });
+  }
+
+  for (const spaHost of [els.blogSpaHeader, els.blogSpaPagination, els.blogArticleView]) {
+    if (spaHost) {
+      spaHost.addEventListener('click', interceptBlogSPAClick);
+    }
+  }
 
   const brandLink = document.querySelector('.site-header .brand-block');
   if (brandLink) {
@@ -5687,14 +6606,25 @@ function bindEvents() {
 
 async function bootstrap(data) {
   state.data = data;
-  const initialDeck = resolveInitialDeck(data);
+  state.homeTitle = document.title || 'Martin Wimpress';
+
+  const onBlogPath = window.location.pathname.startsWith('/blog');
+  const initialDeck = onBlogPath ? 'blog' : resolveInitialDeck(data);
+  const bootBlogURL = onBlogPath
+    ? (window.location.pathname + window.location.search + window.location.hash)
+    : '/blog/';
+
+  let prefetchedBlogPromise = null;
   if (initialDeck === 'blog') {
-    window.location.replace('/blog/');
-    return;
+    prefetchedBlogPromise = fetchBlogHTML(bootBlogURL);
+    // Avoid unhandled rejection if PixiJS fails before navigateBlogSPA awaits it.
+    prefetchedBlogPromise.catch(() => {});
   }
+
   state.activeDeck = initialDeck;
 
   syncNavDeckState(state.activeDeck);
+  syncBlogHeaderChrome(state.activeDeck === 'blog');
   syncThemeControls();
   bindEvents();
 
@@ -5707,12 +6637,23 @@ async function bootstrap(data) {
 
   const ok = await initPixi();
   if (!ok) {
+    if (initialDeck === 'blog' && !onBlogPath) {
+      window.location.assign('/blog/');
+    }
     return;
   }
 
   measureLayout();
   buildDecks();
-  dealDeck(state.activeDeck);
+  if (initialDeck === 'blog') {
+    navigateBlogSPA(bootBlogURL, {
+      push: false,
+      replace: !onBlogPath,
+      prefetchedPromise: prefetchedBlogPromise,
+    });
+  } else {
+    dealDeck(state.activeDeck);
+  }
 
   // Re-bake textures and re-sync spacer origin if web fonts finish loading after initial paint
   if (document.fonts && document.fonts.ready) {
@@ -5732,11 +6673,6 @@ async function bootstrap(data) {
 }
 
 function loadData() {
-  if (normalizeDeckKey(window.location.hash) === 'blog') {
-    window.location.replace('/blog/');
-    return;
-  }
-
   const inlineNode = document.getElementById('site-data');
   if (inlineNode && inlineNode.textContent && inlineNode.textContent.trim().length > 0) {
     try {

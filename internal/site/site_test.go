@@ -510,12 +510,17 @@ site:
 	}
 	for _, wantID := range []string{
 		"site-header",
+		"header-github-btn",
+		"header-blog-search",
 		"btn-theme-system",
 		"btn-theme-light",
 		"btn-theme-dark",
 		"pixi-root",
 		"scroll-spacer",
 		"a11y-decks",
+		"blog-spa-header",
+		"blog-spa-pagination",
+		"blog-article-view",
 		"site-footer",
 		"card-modal",
 		"flip-float-wrap",
@@ -532,11 +537,15 @@ site:
 		t.Errorf("index.html should not contain removed #intro-bio block")
 	}
 	for _, wantHeader := range []string{
+		`<link rel="modulepreload" href="./vendor/pixi.min.mjs">`,
 		`class="header-inner"`,
 		`<a class="brand-block" href="./">`,
 		`<h1 class="site-title">Martin Wimpress</h1>`,
 		`class="header-utility header-github-btn"`,
 		`href="https://github.com/flexiondotorg"`,
+		`class="header-utility header-search"`,
+		`action="/blog/search/"`,
+		`role="search"`,
 	} {
 		if !strings.Contains(indexHTML, wantHeader) {
 			t.Errorf("index.html header missing expected markup %q", wantHeader)
@@ -544,8 +553,6 @@ site:
 	}
 	for _, removedMarkup := range []string{
 		`id="blog-archive-bar"`,
-		`class="header-utility header-search"`,
-		`action="/blog/search/"`,
 		`href="/blog/page/2/"`,
 	} {
 		if strings.Contains(indexHTML, removedMarkup) {
@@ -615,14 +622,22 @@ site:
 		"Watch on YouTube",
 		"fullscreenchange",
 		"lastFullscreenExitAt",
-		"window.location.assign('/blog/')",
-		"window.location.replace('/blog/')",
+		"navigateBlogSPA",
+		"blog-cards-data",
+		"blog-spa-header",
+		"blog-spa-pagination",
+		"blog-article-view",
+		"/blog/css/chroma.css",
+		"history.pushState",
+		"popstate",
+		"code-copy-btn",
+		"DOMParser",
 	} {
 		if !strings.Contains(appJS, wantJS) {
 			t.Errorf("app.js missing expected snippet %q", wantJS)
 		}
 	}
-	for _, removedJS := range []string{"syncDeckChrome", "blog-archive-bar", ".header-search"} {
+	for _, removedJS := range []string{"syncDeckChrome", "blog-archive-bar", "window.location.replace('/blog/')"} {
 		if strings.Contains(appJS, removedJS) {
 			t.Errorf("app.js should not contain removed blog chrome snippet %q", removedJS)
 		}
@@ -640,12 +655,20 @@ site:
 		"outline: 1px solid transparent;",
 		"drop-shadow(0 0 1px var(--card-top-glow))",
 		`data-card-accent="rosewater"`,
+		".header-search",
+		".blog-spa-header",
+		".blog-spa-pagination",
+		".blog-article-view",
+		".post-sheet",
+		".article-shell",
+		".pagination",
+		".code-copy-btn",
 	} {
 		if !strings.Contains(styleCSS, wantCSS) {
 			t.Errorf("style.css missing expected snippet %q", wantCSS)
 		}
 	}
-	for _, removedCSS := range []string{".header-search", ".blog-archive-bar", ".blog-archive-pill"} {
+	for _, removedCSS := range []string{".blog-archive-bar", ".blog-archive-pill"} {
 		if strings.Contains(styleCSS, removedCSS) {
 			t.Errorf("style.css should not contain removed blog chrome selector %q", removedCSS)
 		}
