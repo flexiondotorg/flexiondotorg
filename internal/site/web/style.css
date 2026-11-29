@@ -292,7 +292,7 @@ button {
 }
 
 .header-utility[hidden] {
-  display: none;
+  display: none !important;
 }
 
 .header-utility.header-github-btn {
