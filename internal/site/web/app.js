@@ -3704,6 +3704,7 @@ function mountGiscusInView(root) {
     'data-category',
     'data-category-id',
     'data-mapping',
+    'data-term',
     'data-strict',
     'data-reactions-enabled',
     'data-emit-metadata',
