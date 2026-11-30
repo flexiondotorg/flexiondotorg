@@ -1424,16 +1424,26 @@ button {
 .a11y-deck-btn,
 .a11y-card-btn {
   position: absolute;
+  display: block;
   margin: 0;
   padding: 0;
   border: 0;
   background: transparent;
   color: transparent;
+  text-decoration: none;
+  overflow: hidden;
   cursor: pointer;
   pointer-events: auto;
   border-radius: 14px;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
+}
+
+.a11y-card-btn:hover,
+.a11y-card-btn:focus,
+.a11y-card-btn:visited {
+  color: transparent;
+  text-decoration: none;
 }
 
 .a11y-deck-btn:focus-visible,

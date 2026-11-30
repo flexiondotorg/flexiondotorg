@@ -447,6 +447,7 @@ site:
       description: " Federated chat "
       url: " https://matrix.to/#/@wimpress:matrix.org "
       icon: " matrix "
+      logo: " .github/matrix.svg "
       accent: " teal "
 `
 	cfg, err := Parse([]byte(fullYAML))
@@ -544,6 +545,7 @@ site:
 			Description: "Federated chat",
 			URL:         "https://matrix.to/#/@wimpress:matrix.org",
 			Icon:        "matrix",
+			Logo:        ".github/matrix.svg",
 			Accent:      "teal",
 		},
 	}
@@ -818,7 +820,11 @@ func TestLoadRepositoryVitrineYAML(t *testing.T) {
 	if len(cfg.Site.Links) != 13 {
 		t.Fatalf("len(Site.Links) = %d, want 13", len(cfg.Site.Links))
 	}
-	if cfg.Site.Links[0].Title != "Mastodon" || cfg.Site.Links[0].Category != "Social" || cfg.Site.Links[0].Icon != "mastodon" {
+	if cfg.Site.Links[0].Title != "Linux Matters" || cfg.Site.Links[0].Category != "Podcast" || cfg.Site.Links[0].Icon != "podcast" || cfg.Site.Links[0].Logo != ".github/linuxmatters.png" {
 		t.Fatalf("unexpected first link card in repository vitrine.yaml: %+v", cfg.Site.Links[0])
+	}
+	last := cfg.Site.Links[len(cfg.Site.Links)-1]
+	if last.Slug != "oval-tutu" || last.Logo != ".github/ovaltutu.png" {
+		t.Fatalf("unexpected last link card in repository vitrine.yaml: %+v", last)
 	}
 }

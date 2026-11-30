@@ -25,6 +25,7 @@ type SocialProfile struct {
 // Input aggregates all live and configured sources consumed by Build.
 type Input struct {
 	Config      *config.Config
+	AssetRoot   string
 	Catalogue   *haberdasher.Catalogue
 	GitHub      *gh.ProfileData
 	Discord     discord.Status
@@ -172,6 +173,8 @@ type LinkCard struct {
 	HostLabel    string       `json:"host_label"`
 	Icon         string       `json:"icon"`
 	IconSVG      string       `json:"icon_svg"`
+	LogoSVG      string       `json:"logo_svg,omitempty"`
+	LogoDataURI  string       `json:"logo_data_uri,omitempty"`
 	Accent       string       `json:"accent"`
 	Badge        string       `json:"badge,omitempty"`
 	Stats        []StatRow    `json:"stats,omitempty"`

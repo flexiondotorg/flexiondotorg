@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -128,6 +129,7 @@ func run(ctx context.Context, args []string, deps runtimeDeps) error {
 	logProgress("building portfolio site data...")
 	siteData, err := site.Build(site.Input{
 		Config:      cfg,
+		AssetRoot:   filepath.Dir(filepath.Clean(opts.configPath)),
 		Catalogue:   catalogue,
 		GitHub:      ghProfile,
 		Discord:     discordStatus,

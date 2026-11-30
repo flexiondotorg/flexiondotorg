@@ -250,6 +250,7 @@ type SiteLink struct {
 	Description string         `yaml:"description"`
 	URL         string         `yaml:"url"`
 	Icon        string         `yaml:"icon"`
+	Logo        string         `yaml:"logo,omitempty"`
 	Accent      string         `yaml:"accent"`
 	Stats       []SiteLinkStat `yaml:"stats"`
 }
@@ -682,6 +683,7 @@ func (c *Config) applySiteDefaultsAndValidate() error {
 		c.Site.Links[i].Description = strings.TrimSpace(c.Site.Links[i].Description)
 		c.Site.Links[i].URL = strings.TrimSpace(c.Site.Links[i].URL)
 		c.Site.Links[i].Icon = strings.TrimSpace(c.Site.Links[i].Icon)
+		c.Site.Links[i].Logo = strings.TrimSpace(c.Site.Links[i].Logo)
 		c.Site.Links[i].Accent = strings.TrimSpace(c.Site.Links[i].Accent)
 		if c.Site.Links[i].Title == "" {
 			return fmt.Errorf("site.links[%d]: title must not be empty", i)

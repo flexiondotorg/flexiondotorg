@@ -2,9 +2,13 @@ package site
 
 import (
 	"cmp"
+	"encoding/base64"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -51,7 +55,7 @@ func Build(in Input) (*SiteData, error) {
 	hostLogos := make(map[string]string)
 	packages := buildPackages(in.Catalogue, hostLogos)
 	projects := buildProjects(in.Catalogue, now)
-	links := buildLinks(cfg, in.GitHub, in.Discord, in.Social, in.Podcast, now)
+	links := buildLinks(cfg, in.AssetRoot, in.GitHub, in.Discord, in.Social, in.Podcast, now)
 	media := buildMedia(cfg, in.Podcast, in.YouTube, now)
 	blog := buildBlog(cfg, in.Blog, now)
 
@@ -319,6 +323,7 @@ func describePackageHost(name string) (displayName, description, accent string) 
 
 func buildLinks(
 	cfg *config.Config,
+	assetRoot string,
 	ghData *gh.ProfileData,
 	disc discord.Status,
 	social map[string]SocialProfile,
@@ -359,6 +364,7 @@ func buildLinks(
 			category = "Links"
 		}
 		accent := normalizeAccent(link.Accent, link.Icon)
+		logoSVG, logoDataURI := loadLocalLinkLogo(assetRoot, link.Logo)
 
 		card := LinkCard{
 			ID:          id,
@@ -369,6 +375,8 @@ func buildLinks(
 			HostLabel:   formatHostLabel(link.URL),
 			Icon:        link.Icon,
 			IconSVG:     BrandIconSVG(link.Icon),
+			LogoSVG:     logoSVG,
+			LogoDataURI: logoDataURI,
 			Accent:      accent,
 		}
 
@@ -376,6 +384,77 @@ func buildLinks(
 		cards = append(cards, card)
 	}
 	return cards
+}
+
+func loadLocalLinkLogo(assetRoot, logoPath string) (logoSVG, logoDataURI string) {
+	rel := strings.TrimSpace(logoPath)
+	if rel == "" || filepath.IsAbs(rel) {
+		return "", ""
+	}
+	rel = filepath.ToSlash(filepath.Clean(rel))
+	if rel == "." || strings.HasPrefix(rel, "../") || rel == ".." {
+		return "", ""
+	}
+
+	raw := readLocalAssetBytes(assetRoot, rel)
+	if len(raw) == 0 {
+		return "", ""
+	}
+
+	ext := strings.ToLower(filepath.Ext(rel))
+	trimmed := strings.TrimSpace(string(raw))
+	if ext == ".svg" || strings.HasPrefix(trimmed, "<svg") || strings.HasPrefix(trimmed, "<?xml") {
+		if cleaned, err := svg.SanitizeInlineSVG(trimmed, 0, 0, 96); err == nil {
+			return ensureSVGNamespace(cleaned), ""
+		}
+		return "", ""
+	}
+
+	mimeType := detectLinkLogoMIME(ext, raw)
+	if mimeType == "" {
+		return "", ""
+	}
+	uri := "data:" + mimeType + ";base64," + base64.StdEncoding.EncodeToString(raw)
+	return "", validateImageDataURI(uri)
+}
+
+func readLocalAssetBytes(assetRoot, relPath string) []byte {
+	dirs := make([]string, 0, 2)
+	if trimmed := strings.TrimSpace(assetRoot); trimmed != "" {
+		dirs = append(dirs, filepath.Clean(trimmed))
+	}
+	if len(dirs) == 0 || dirs[0] != "." {
+		dirs = append(dirs, ".")
+	}
+	for _, dir := range dirs {
+		root, err := os.OpenRoot(dir)
+		if err != nil {
+			continue
+		}
+		raw, readErr := root.ReadFile(relPath)
+		_ = root.Close()
+		if readErr == nil && len(raw) > 0 {
+			return raw
+		}
+	}
+	return nil
+}
+
+func detectLinkLogoMIME(ext string, raw []byte) string {
+	detected := http.DetectContentType(raw)
+	if strings.HasPrefix(detected, "image/") {
+		return detected
+	}
+	switch ext {
+	case ".png":
+		return "image/png"
+	case ".webp":
+		return "image/webp"
+	case ".jpg", ".jpeg":
+		return "image/jpeg"
+	default:
+		return ""
+	}
 }
 
 func isSiteBlogLink(link config.SiteLink, slug string) bool {
@@ -455,11 +534,6 @@ func enrichDiscordLinkCard(card *LinkCard, disc discord.Status) {
 	if disc.Online > 0 {
 		card.Badge = render.FormatInt(disc.Online) + " online"
 		card.Meta = append(card.Meta, render.FormatInt(disc.Online)+" online")
-		card.Stats = append(card.Stats, StatRow{
-			Label:     "ONLINE",
-			Value:     render.FormatInt(disc.Online),
-			Highlight: true,
-		})
 	}
 	if disc.Members > 0 {
 		card.Meta = append(card.Meta, render.FormatInt(disc.Members)+" members")
@@ -469,6 +543,13 @@ func enrichDiscordLinkCard(card *LinkCard, disc discord.Status) {
 		card.Stats = append(card.Stats, StatRow{
 			Label: "MEMBERS",
 			Value: render.FormatInt(disc.Members),
+		})
+	}
+	if disc.Online > 0 {
+		card.Stats = append(card.Stats, StatRow{
+			Label:     "ONLINE",
+			Value:     render.FormatInt(disc.Online),
+			Highlight: true,
 		})
 	}
 	if len(card.Stats) == 0 {
@@ -575,8 +656,8 @@ func enrichPodcastLinkCard(card *LinkCard, podcastItems []rss.Item, now time.Tim
 	if len(podcastItems) > 0 {
 		latest := toMediaEntry(podcastItems[0], now)
 		if latest.Episode != "" {
-			card.Stats = append(card.Stats, StatRow{Label: "LATEST", Value: "#" + latest.Episode})
-			card.Meta = append(card.Meta, "Episode #"+latest.Episode)
+			card.Stats = append(card.Stats, StatRow{Label: "EPISODES", Value: latest.Episode})
+			card.Meta = append(card.Meta, latest.Episode+" episodes")
 		}
 		if age := fallbackText(latest.Age, latest.DateLabel); age != "" {
 			card.Stats = append(card.Stats, StatRow{Label: "PUBLISHED", Value: age})

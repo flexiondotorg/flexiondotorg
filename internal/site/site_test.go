@@ -387,7 +387,7 @@ site:
 			t.Errorf("unexpected blog link card in Links deck: %+v", link)
 		}
 	}
-	if data.Links[0].Badge != "184 online" || len(data.Links[0].Meta) != 2 || len(data.Links[0].Stats) != 2 || data.Links[0].Stats[0].Label != "ONLINE" || !data.Links[0].Stats[0].Highlight {
+	if data.Links[0].Badge != "184 online" || len(data.Links[0].Meta) != 2 || len(data.Links[0].Stats) != 2 || data.Links[0].Stats[0].Label != "MEMBERS" || data.Links[0].Stats[0].Value != "1,520" || data.Links[0].Stats[1].Label != "ONLINE" || !data.Links[0].Stats[1].Highlight {
 		t.Fatalf("discord link not enriched: %+v", data.Links[0])
 	}
 	if len(data.Links[1].Stats) != 1 || data.Links[1].Stats[0].Label != "HANDLE" || data.Links[1].Stats[0].Value != "@wimpress:matrix.org" {
@@ -402,7 +402,7 @@ site:
 	if data.Links[3].Badge != "2 active" || len(data.Links[3].Meta) != 2 || len(data.Links[3].Stats) != 2 {
 		t.Fatalf("sponsors link not enriched: %+v", data.Links[3])
 	}
-	if len(data.Links[4].Stats) != 2 || data.Links[4].Stats[0].Value != "#94" || data.Links[4].Stats[1].Label != "PUBLISHED" {
+	if len(data.Links[4].Stats) != 2 || data.Links[4].Stats[0].Label != "EPISODES" || data.Links[4].Stats[0].Value != "94" || data.Links[4].Stats[1].Label != "PUBLISHED" {
 		t.Fatalf("podcast link stats wrong: %+v", data.Links[4].Stats)
 	}
 	if len(data.Links[5].Stats) != 2 || data.Links[5].Stats[0].Value != "3,282" || data.Links[5].Stats[1].Value != "327" {
@@ -633,6 +633,11 @@ site:
 		"popstate",
 		"code-copy-btn",
 		"DOMParser",
+		"drawLinkCardToCanvas",
+		"buildCardBackTexture",
+		"triggerLinkCardFlip",
+		"selectPrimaryLinkStat",
+		"noopener,noreferrer",
 	} {
 		if !strings.Contains(appJS, wantJS) {
 			t.Errorf("app.js missing expected snippet %q", wantJS)
@@ -837,5 +842,76 @@ site:
 	second := data.Media[1]
 	if second.Kind != "video" || second.VideoID != "VidID_56789" || second.MediaKind != "Video" || second.Badge != "Video" || second.DateLabel != "20 Nov 2026" {
 		t.Errorf("unexpected video MediaCard: %+v", second)
+	}
+}
+
+func TestBuildLinkLocalLogosAndOrdering(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	assetDir := filepath.Join(root, ".github")
+	if err := os.MkdirAll(assetDir, 0o750); err != nil {
+		t.Fatalf("mkdir asset dir: %v", err)
+	}
+	pngStub := []byte{
+		0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n',
+		0x00, 0x00, 0x00, 0x0d, 'I', 'H', 'D', 'R',
+	}
+	if err := os.WriteFile(filepath.Join(assetDir, "linuxmatters.png"), pngStub, 0o600); err != nil {
+		t.Fatalf("write png stub: %v", err)
+	}
+	svgStub := `<svg viewBox="0 0 32 32"><script>alert(1)</script><circle cx="16" cy="16" r="14" fill="#ea76cb"/></svg>`
+	if err := os.WriteFile(filepath.Join(assetDir, "ovaltutu.svg"), []byte(svgStub), 0o600); err != nil {
+		t.Fatalf("write svg stub: %v", err)
+	}
+
+	cfg, err := config.Parse([]byte(`
+profile:
+  name: "Martin Wimpress"
+  handle: "flexiondotorg"
+site:
+  links:
+    - title: "Linux Matters"
+      slug: "linux-matters"
+      category: "Podcast"
+      url: "https://linuxmatters.sh"
+      icon: "podcast"
+      logo: ".github/linuxmatters.png"
+    - title: "Oval Tutu"
+      slug: "oval-tutu"
+      category: "Sites"
+      url: "https://oval-tutu.com"
+      icon: "globe"
+      logo: ".github/ovaltutu.svg"
+    - title: "Traversal Attempt"
+      slug: "bad-logo"
+      category: "Sites"
+      url: "https://example.com"
+      icon: "globe"
+      logo: "../secret.png"
+`))
+	if err != nil {
+		t.Fatalf("config.Parse failed: %v", err)
+	}
+
+	data, err := Build(Input{
+		Config:    cfg,
+		AssetRoot: root,
+		Discord:   discord.Status{Online: 180, Members: 2852},
+	})
+	if err != nil {
+		t.Fatalf("Build failed: %v", err)
+	}
+	if len(data.Links) != 3 {
+		t.Fatalf("len(Links) = %d, want 3", len(data.Links))
+	}
+	if data.Links[0].ID != "linux-matters" || !strings.HasPrefix(data.Links[0].LogoDataURI, "data:image/png;base64,") || data.Links[0].LogoSVG != "" {
+		t.Fatalf("linux-matters PNG logo not embedded: %+v", data.Links[0])
+	}
+	if data.Links[1].ID != "oval-tutu" || !strings.Contains(data.Links[1].LogoSVG, `xmlns="http://www.w3.org/2000/svg"`) || strings.Contains(data.Links[1].LogoSVG, "<script") {
+		t.Fatalf("oval-tutu SVG logo not sanitized/embedded: %+v", data.Links[1])
+	}
+	if data.Links[2].LogoDataURI != "" || data.Links[2].LogoSVG != "" {
+		t.Fatalf("traversal logo path should be rejected: %+v", data.Links[2])
 	}
 }

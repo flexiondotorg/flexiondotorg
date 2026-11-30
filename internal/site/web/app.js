@@ -269,6 +269,7 @@ const HOST_META = {
 
 const FLIP_IN_MS = 460;
 const FLIP_OUT_MS = 340;
+const LINK_FLIP_SEC = 0.42;
 const DECK_STACK_SLICES = 7;
 const DECK_STACK_MAX_LIFT = 14;
 const DEAL_STAGGER_SEC = 0.062;
@@ -407,6 +408,7 @@ const state = {
   tileShadowTex: null,
   deckShadowTex: null,
   deckSliceTex: null,
+  cardBackTex: null,
   foilTexA: null,
   foilTexB: null,
   sparkleTex: null,
@@ -816,10 +818,10 @@ function prepareSVGForImage(rawSVG, accentHex, p) {
   if (openTagMatch) {
     let openTag = openTagMatch[0];
     if (!/\bwidth=/i.test(openTag)) {
-      openTag = openTag.replace(/^<svg\b/i, '<svg width="128"');
+      openTag = openTag.replace(/^<svg\b/i, '<svg width="256"');
     }
     if (!/\bheight=/i.test(openTag)) {
-      openTag = openTag.replace(/^<svg\b/i, '<svg height="128"');
+      openTag = openTag.replace(/^<svg\b/i, '<svg height="256"');
     }
     svg = openTag + svg.slice(openTagMatch[0].length);
   }
@@ -887,13 +889,13 @@ async function resolveCardArtwork(deckKey, item, p) {
   if (!result && item.logo_svg) {
     const svgImg = await loadSVGAsImage(item.logo_svg, accent, p);
     if (svgImg) {
-      result = { img: svgImg, isCover: false };
+      result = { img: svgImg, isCover: false, isLogoSVG: true };
     }
   }
   if (!result && item.logo_data_uri && isSafeImageURI(item.logo_data_uri)) {
     const bmp = await loadBitmapImage(item.logo_data_uri);
     if (bmp) {
-      result = { img: bmp, isCover: false };
+      result = { img: bmp, isCover: false, isLogoBitmap: true };
     }
   }
   if (!result && item.icon_svg) {
@@ -950,6 +952,134 @@ function buildFoilTexture(w, h, r, flipDiagonal) {
   return canvasToTexture(canvas);
 }
 
+function buildCardBackTexture(p) {
+  const { canvas, ctx } = createCanvas(CARD_TEX_W, CARD_TEX_H);
+  ctx.save();
+  ctx.translate(CARD_PAD, CARD_PAD);
+
+  ctx.save();
+  roundedRectPath(ctx, 0.75, 0.75, CARD_W - 1.5, CARD_H - 1.5, CARD_RADIUS);
+  ctx.fillStyle = p.mantle;
+  ctx.fill();
+  ctx.clip();
+
+  // Subtle vertical sheen tint
+  const bgTint = ctx.createLinearGradient(0, 1, 0, CARD_H);
+  bgTint.addColorStop(0, p.name === 'latte' ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.04)');
+  bgTint.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = bgTint;
+  ctx.fillRect(0, 1, CARD_W, CARD_H);
+
+  // Diagonal playing-card back diamond lattice
+  ctx.strokeStyle = p.name === 'latte' ? 'rgba(76, 79, 105, 0.08)' : 'rgba(205, 214, 244, 0.07)';
+  ctx.lineWidth = 1;
+  for (let x = -CARD_H; x < CARD_W + CARD_H; x += 16) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x + CARD_H, CARD_H);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x + CARD_H, 0);
+    ctx.lineTo(x, CARD_H);
+    ctx.stroke();
+  }
+
+  // Ornate inner playing-card frame
+  roundedRectPath(ctx, 9.5, 11.5, CARD_W - 19, CARD_H - 23, 10);
+  ctx.strokeStyle = p.surface1;
+  ctx.globalAlpha = 0.78;
+  ctx.lineWidth = 1.25;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  // Subtle corner diamond pips
+  ctx.font = `600 11px ${FONT_MONO}`;
+  ctx.fillStyle = p.mauve;
+  ctx.globalAlpha = 0.8;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillText('◆', 16, 17);
+  ctx.fillStyle = p.teal;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'bottom';
+  ctx.fillText('◆', CARD_W - 16, CARD_H - 16);
+  ctx.globalAlpha = 1;
+
+  // Centred Catppuccin diamond crest
+  const cx = CARD_W / 2;
+  const cy = CARD_H / 2;
+  const crestGrad = ctx.createLinearGradient(cx - 32, cy - 42, cx + 32, cy + 42);
+  crestGrad.addColorStop(0, p.mauve);
+  crestGrad.addColorStop(0.5, p.blue);
+  crestGrad.addColorStop(1, p.teal);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - 44);
+  ctx.lineTo(cx + 32, cy);
+  ctx.lineTo(cx, cy + 44);
+  ctx.lineTo(cx - 32, cy);
+  ctx.closePath();
+  ctx.fillStyle = p.base;
+  ctx.fill();
+  ctx.strokeStyle = crestGrad;
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - 26);
+  ctx.lineTo(cx + 18, cy);
+  ctx.lineTo(cx, cy + 26);
+  ctx.lineTo(cx - 18, cy);
+  ctx.closePath();
+  ctx.strokeStyle = crestGrad;
+  ctx.globalAlpha = 0.55;
+  ctx.lineWidth = 1.1;
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.restore();
+
+  // Outer crisp 1.5px neutral border
+  roundedRectPath(ctx, 0.75, 0.75, CARD_W - 1.5, CARD_H - 1.5, CARD_RADIUS);
+  ctx.strokeStyle = p.surface1;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Tapered Catppuccin top-edge highlight matching card fronts
+  const topGrad = ctx.createLinearGradient(0.75, 0, CARD_W - 0.75, 0);
+  topGrad.addColorStop(0, hexToRgba(p.mauve, 0));
+  topGrad.addColorStop(0.1, p.mauve);
+  topGrad.addColorStop(0.5, p.blue);
+  topGrad.addColorStop(0.9, p.teal);
+  topGrad.addColorStop(1, hexToRgba(p.teal, 0));
+  ctx.beginPath();
+  ctx.moveTo(0.75, 0.75 + CARD_RADIUS);
+  ctx.arcTo(0.75, 0.75, 0.75 + CARD_RADIUS, 0.75, CARD_RADIUS);
+  ctx.lineTo(CARD_W - 0.75 - CARD_RADIUS, 0.75);
+  ctx.arcTo(CARD_W - 0.75, 0.75, CARD_W - 0.75, 0.75 + CARD_RADIUS, CARD_RADIUS);
+  ctx.strokeStyle = topGrad;
+  ctx.lineCap = 'round';
+  ctx.save();
+  ctx.globalAlpha = 0.32;
+  ctx.lineWidth = 2.4;
+  ctx.stroke();
+  ctx.globalAlpha = 0.95;
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.restore();
+  return canvasToTexture(canvas);
+}
+
+function getCardBackTexture(p) {
+  if (!state.cardBackTex) {
+    state.cardBackTex = buildCardBackTexture(p || palette());
+  }
+  return state.cardBackTex;
+}
+
 function buildSparkleTexture() {
   const s = 20;
   const { canvas, ctx } = createCanvas(s, s);
@@ -1004,6 +1134,40 @@ function mediaHostLabel(item, fallback) {
   return fallback;
 }
 
+function selectPrimaryLinkStat(item) {
+  if (!item) {
+    return null;
+  }
+  const icon = String(item.icon || '').toLowerCase();
+  const isDiscord = icon === 'discord' || item.id === 'discord';
+  const badgeLower = String(item.badge || '').toLowerCase();
+
+  if (Array.isArray(item.stats) && item.stats.length > 0) {
+    if (isDiscord && badgeLower.includes('online')) {
+      const nonOnline = item.stats.find((st) => String((st && st.label) || '').toUpperCase() !== 'ONLINE');
+      if (nonOnline) {
+        return {
+          label: String(nonOnline.label || '').toUpperCase(),
+          value: String(nonOnline.value || '—'),
+          highlight: Boolean(nonOnline.highlight),
+        };
+      }
+    }
+    const first = item.stats[0];
+    if (first) {
+      return {
+        label: String(first.label || '').toUpperCase(),
+        value: String(first.value || '—'),
+        highlight: Boolean(first.highlight),
+      };
+    }
+  }
+  if (item.host_label) {
+    return { label: 'SITE', value: String(item.host_label), highlight: false };
+  }
+  return null;
+}
+
 function extractCardTopTrumpsModel(deckKey, item, p) {
   const accent = resolveCardAccent(deckKey, item, p);
 
@@ -1036,17 +1200,13 @@ function extractCardTopTrumpsModel(deckKey, item, p) {
     const icon = String(item.icon || '').toLowerCase();
     const isDiscord = icon === 'discord' || item.id === 'discord';
     const rows = [];
-
-    if (Array.isArray(item.stats) && item.stats.length > 0) {
-      for (const st of item.stats.slice(0, 2)) {
-        rows.push({
-          label: String(st.label || '').toUpperCase(),
-          value: String(st.value || '—'),
-          valueColor: st.highlight ? p.freshText : p.text,
-        });
-      }
-    } else if (item.host_label) {
-      rows.push({ label: 'SITE', value: item.host_label, valueColor: p.subtext });
+    const primaryStat = selectPrimaryLinkStat(item);
+    if (primaryStat) {
+      rows.push({
+        label: primaryStat.label,
+        value: primaryStat.value,
+        valueColor: primaryStat.highlight ? p.freshText : p.text,
+      });
     }
 
     return {
@@ -1056,7 +1216,7 @@ function extractCardTopTrumpsModel(deckKey, item, p) {
       topBadge: item.badge || '',
       topBadgeFresh: isDiscord && Boolean(item.badge),
       title: item.title || 'Link',
-      desc: item.description || item.host_label || '',
+      desc: '',
       rows,
     };
   }
@@ -1247,6 +1407,209 @@ function drawBioHeroCardToCanvas(ctx, item, p, artwork) {
   ctx.restore();
 }
 
+function drawLinkCardToCanvas(ctx, item, p, artwork) {
+  const model = extractCardTopTrumpsModel('links', item, p);
+  const padX = 14;
+
+  ctx.save();
+  roundedRectPath(ctx, 0.75, 0.75, CARD_W - 1.5, CARD_H - 1.5, CARD_RADIUS);
+  ctx.fillStyle = p.base;
+  ctx.fill();
+  ctx.clip();
+
+  // Subtle vertical sheen tint from top
+  const bgTint = ctx.createLinearGradient(0, 1, 0, 130);
+  bgTint.addColorStop(0, p.name === 'latte' ? 'rgba(255,255,255,0.48)' : 'rgba(255,255,255,0.035)');
+  bgTint.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = bgTint;
+  ctx.fillRect(0, 1, CARD_W, 130);
+
+  // Subtle inner hairline frame
+  roundedRectPath(ctx, 5.5, 8.5, CARD_W - 11, CARD_H - 14, 10);
+  ctx.strokeStyle = p.innerFrame;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // 1. Top index row (category + optional badge such as Discord online count)
+  const topY = 23;
+  ctx.fillStyle = model.dotColor;
+  ctx.beginPath();
+  ctx.arc(padX + 4, topY, 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.font = `500 10.5px ${FONT_MONO}`;
+  ctx.fillStyle = p.subtext;
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  const maxLeftW = model.topBadge ? 82 : CARD_W - padX * 2 - 14;
+  ctx.fillText(truncateText(ctx, model.topLeft, maxLeftW), padX + 12, topY + 0.5);
+
+  if (model.topBadge) {
+    ctx.font = `600 10px ${FONT_MONO}`;
+    const badgeStr = truncateText(ctx, model.topBadge, 108);
+    const textW = ctx.measureText(badgeStr).width;
+    const pillW = textW + 12;
+    const pillH = 18;
+    const pillX = CARD_W - padX - pillW;
+    const pillY = topY - pillH / 2;
+
+    roundedRectPath(ctx, pillX, pillY, pillW, pillH, 9);
+    ctx.fillStyle = model.topBadgeFresh ? p.freshBg : p.badgeBg;
+    ctx.fill();
+    ctx.strokeStyle = model.topBadgeFresh ? p.green : p.surface1;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.fillStyle = model.topBadgeFresh ? p.freshText : p.text;
+    ctx.textAlign = 'center';
+    ctx.fillText(badgeStr, pillX + pillW / 2, topY + 0.5);
+  }
+
+  // 2. Prominent centred brand logo (92px frame for raster logos, 88px for monochrome vector icons)
+  const artCx = CARD_W / 2;
+  const artCy = 122;
+  const halo = ctx.createRadialGradient(artCx, artCy, 8, artCx, artCy, 64);
+  halo.addColorStop(0, hexToRgba(model.accent, p.name === 'latte' ? 0.12 : 0.15));
+  halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(artCx, artCy, 64, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (artwork && artwork.img) {
+    const img = artwork.img;
+    const iw = img.naturalWidth || img.width || 92;
+    const ih = img.naturalHeight || img.height || 92;
+
+    if (artwork.isCover || artwork.isLogoBitmap) {
+      const box = 94;
+      const bx = artCx - box / 2;
+      const by = artCy - box / 2;
+      const coverScale = Math.max(box / iw, box / ih);
+      const dw = iw * coverScale;
+      const dh = ih * coverScale;
+      ctx.save();
+      roundedRectPath(ctx, bx, by, box, box, 16);
+      ctx.fillStyle = p.surface0;
+      ctx.fill();
+      ctx.clip();
+      ctx.drawImage(img, artCx - dw / 2, artCy - dh / 2, dw, dh);
+      ctx.restore();
+
+      roundedRectPath(ctx, bx + 0.5, by + 0.5, box - 1, box - 1, 16);
+      ctx.strokeStyle = hexToRgba(p.surface1, 0.85);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    } else {
+      const box = artwork.isIcon ? 88 : 92;
+      const ratio = Math.min(box / iw, box / ih);
+      const dw = iw * ratio;
+      const dh = ih * ratio;
+      ctx.drawImage(img, artCx - dw / 2, artCy - dh / 2, dw, dh);
+    }
+  } else {
+    roundedRectPath(ctx, artCx - 34, artCy - 34, 68, 68, 16);
+    ctx.fillStyle = p.surface0;
+    ctx.fill();
+    ctx.strokeStyle = p.surface1;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.font = `700 22px ${FONT_SANS}`;
+    ctx.fillStyle = p.text;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText((model.title || 'W').slice(0, 2).toUpperCase(), artCx, artCy + 1);
+  }
+
+  // 3. Centred bold title below the logo (no description on Links fronts)
+  const textW = CARD_W - padX * 2;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = p.text;
+  ctx.font = `700 18.5px ${FONT_SANS}`;
+  const singleTitleW = ctx.measureText(model.title).width;
+  if (singleTitleW <= textW) {
+    ctx.fillText(model.title, artCx, 206);
+  } else {
+    ctx.font = `700 16px ${FONT_SANS}`;
+    const titleLines = wrapLines(ctx, model.title, textW, 2);
+    const startY = titleLines.length > 1 ? 198 : 206;
+    for (let li = 0; li < titleLines.length; li += 1) {
+      ctx.fillText(titleLines[li], artCx, startY + li * 20);
+    }
+  }
+
+  // 4. Single essential bottom-anchored stat row
+  const row = model.rows[0];
+  if (row) {
+    const rowH = 28;
+    const rowW = CARD_W - padX * 2;
+    const ry = 272;
+
+    roundedRectPath(ctx, padX, ry, rowW, rowH, 7);
+    ctx.fillStyle = p.rowEven;
+    ctx.fill();
+    ctx.strokeStyle = p.innerFrame;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.font = `600 9.5px ${FONT_MONO}`;
+    ctx.fillStyle = p.muted;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    const labelStr = row.label;
+    ctx.fillText(labelStr, padX + 9, ry + rowH / 2 + 0.5);
+    const labelW = ctx.measureText(labelStr).width;
+
+    const maxValW = Math.max(76, rowW - 24 - labelW);
+    let valFontPx = 11;
+    ctx.font = `600 ${valFontPx}px ${FONT_MONO}`;
+    if (ctx.measureText(row.value).width > maxValW) {
+      valFontPx = 10;
+      ctx.font = `600 ${valFontPx}px ${FONT_MONO}`;
+    }
+    if (ctx.measureText(row.value).width > maxValW) {
+      valFontPx = 9.2;
+      ctx.font = `600 ${valFontPx}px ${FONT_MONO}`;
+    }
+    ctx.fillStyle = row.valueColor || p.text;
+    ctx.textAlign = 'right';
+    const valStr = truncateText(ctx, row.value, maxValW);
+    ctx.fillText(valStr, padX + rowW - 9, ry + rowH / 2 + 0.5);
+  }
+
+  ctx.restore(); // End clip
+
+  // Outer crisp 1.5px neutral border
+  roundedRectPath(ctx, 0.75, 0.75, CARD_W - 1.5, CARD_H - 1.5, CARD_RADIUS);
+  ctx.strokeStyle = p.surface1;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Tapered Catppuccin top-edge highlight matching all other cards
+  const topGrad = ctx.createLinearGradient(0.75, 0, CARD_W - 0.75, 0);
+  topGrad.addColorStop(0, hexToRgba(p.mauve, 0));
+  topGrad.addColorStop(0.1, p.mauve);
+  topGrad.addColorStop(0.5, p.blue);
+  topGrad.addColorStop(0.9, p.teal);
+  topGrad.addColorStop(1, hexToRgba(p.teal, 0));
+  ctx.beginPath();
+  ctx.moveTo(0.75, 0.75 + CARD_RADIUS);
+  ctx.arcTo(0.75, 0.75, 0.75 + CARD_RADIUS, 0.75, CARD_RADIUS);
+  ctx.lineTo(CARD_W - 0.75 - CARD_RADIUS, 0.75);
+  ctx.arcTo(CARD_W - 0.75, 0.75, CARD_W - 0.75, 0.75 + CARD_RADIUS, CARD_RADIUS);
+  ctx.strokeStyle = topGrad;
+  ctx.lineCap = 'round';
+  ctx.save();
+  ctx.globalAlpha = 0.32;
+  ctx.lineWidth = 2.4;
+  ctx.stroke();
+  ctx.globalAlpha = 0.95;
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawCardFaceToCanvas(canvas, deckKey, item, p, artwork, renderScale = TEX_SCALE, pad = CARD_PAD) {
   const ctx = canvas.getContext('2d');
   ctx.save();
@@ -1258,6 +1621,12 @@ function drawCardFaceToCanvas(canvas, deckKey, item, p, artwork, renderScale = T
 
   if (deckKey === 'about') {
     drawBioHeroCardToCanvas(ctx, item, p, artwork);
+    ctx.restore();
+    return;
+  }
+
+  if (deckKey === 'links') {
+    drawLinkCardToCanvas(ctx, item, p, artwork);
     ctx.restore();
     return;
   }
@@ -2226,6 +2595,7 @@ async function initPixi() {
   // Shared procedural textures
   state.shadowTex = buildSoftShadowTexture(CARD_W, CARD_H, CARD_RADIUS, 26);
   state.tileShadowTex = buildSoftShadowTexture(SCRABBLE_TEX_BASE, SCRABBLE_TEX_BASE, SCRABBLE_TILE_RADIUS, 12);
+  state.cardBackTex = buildCardBackTexture(p);
   state.foilTexA = buildFoilTexture(CARD_W, CARD_H, CARD_RADIUS, false);
   state.foilTexB = buildFoilTexture(CARD_W, CARD_H, CARD_RADIUS, true);
   state.sparkleTex = buildSparkleTexture();
@@ -2384,8 +2754,14 @@ function refreshPixiForTheme() {
     tex.destroy(true);
   }
 
+  const oldCardBackTex = state.cardBackTex;
+  state.cardBackTex = buildCardBackTexture(p);
+
   for (const rec of state.cardRecords) {
     rec.shadowSprite.alpha = p.shadowAlpha;
+    if (rec.showingBack && rec.cardMesh) {
+      rec.cardMesh.texture = state.cardBackTex;
+    }
     drawCardFaceToCanvas(rec.canvas, rec.deckKey, rec.item, p, null);
     rec.texture.source.update();
     const alreadyPaintedBlogIcon = rec.deckKey === 'blog' && Boolean(blogIconPath2D) && !rec.item.cover_url && !rec.item.logo_svg && !rec.item.logo_data_uri;
@@ -2398,6 +2774,9 @@ function refreshPixiForTheme() {
         rec.texture.source.update();
       });
     }
+  }
+  if (oldCardBackTex) {
+    oldCardBackTex.destroy(true);
   }
 }
 
@@ -2753,11 +3132,25 @@ function computeCardSlots(count) {
   return slots;
 }
 
+function cancelLinkCardOpen(rec) {
+  if (rec && rec.openTimer !== null && rec.openTimer !== undefined) {
+    window.clearTimeout(rec.openTimer);
+    rec.openTimer = null;
+  }
+}
+
 function destroyCardRecord(rec) {
-  if (!rec || rec.destroyed) {
+  if (!rec) {
+    return;
+  }
+  cancelLinkCardOpen(rec);
+  if (rec.destroyed) {
     return;
   }
   rec.destroyed = true;
+  if (rec.cardMesh && rec.texture) {
+    rec.cardMesh.texture = rec.texture;
+  }
   rec.container.destroy({ children: true });
   rec.texture.destroy(true);
 }
@@ -3327,6 +3720,7 @@ function recallCurrentCards() {
     const leanDir = dx === 0 ? (queued % 2 === 0 ? -1 : 1) : (dx > 0 ? 1 : -1);
     const bankDeg = 22 + Math.abs(seeded(rec.index + 13)) * 13;
 
+    cancelLinkCardOpen(rec);
     rec.recalling = true;
     rec.homeDeckKey = rec.deckKey;
     rec.recallFromX = rec.x;
@@ -3341,6 +3735,13 @@ function recallCurrentCards() {
     rec.recallArcX = leanDir * (18 + Math.abs(seeded(rec.index + 19)) * 24);
     rec.foilMeshA.alpha = 0;
     rec.foilMeshB.alpha = 0;
+    rec.flipActive = false;
+    rec.flipElapsed = 0;
+    if (rec.showingBack) {
+      rec.showingBack = false;
+      rec.cardMesh.texture = rec.texture;
+    }
+    rec.shadowSprite.scale.set(1, 1);
     rec.tiltX = 0;
     rec.tiltY = 0;
     if (rec.isTilted) {
@@ -3577,6 +3978,10 @@ function dealDeck(deckKey) {
       tiltX: 0,
       tiltY: 0,
       isTilted: false,
+      flipActive: false,
+      flipElapsed: 0,
+      showingBack: false,
+      openTimer: null,
 
       dealOrder,
       dealDelay: reduced ? 0 : dealOrder * DEAL_STAGGER_SEC,
@@ -3598,10 +4003,20 @@ function dealDeck(deckKey) {
     container.visible = reduced;
     state.cardsLayer.addChild(container);
 
-    // Accessible aligned button proxy for pointer & keyboard interaction
+    // Accessible aligned button or external-link proxy for pointer & keyboard interaction
     const label = buildCardAriaLabel(deckKey, item);
-    const btn = el('button', 'a11y-card-btn', label);
-    btn.type = 'button';
+    const isLinkProxy = deckKey === 'links' && isSafeURL(item.url);
+    const btn = isLinkProxy
+      ? el('a', 'a11y-card-btn')
+      : el('button', 'a11y-card-btn', label);
+    if (isLinkProxy) {
+      btn.href = item.url;
+      btn.target = '_blank';
+      btn.rel = 'noopener noreferrer';
+      btn.appendChild(el('span', 'sr-only', label));
+    } else {
+      btn.type = 'button';
+    }
     btn.dataset.cardId = cardId;
     btn.setAttribute('aria-label', label);
     btn.style.left = `${Math.round(slot.x - effW / 2)}px`;
@@ -3631,10 +4046,44 @@ function dealDeck(deckKey) {
         state.focusedCardId = null;
       }
     });
-    btn.addEventListener('click', (ev) => {
-      const byKeyboard = ev.detail === 0;
-      triggerCardOpen(rec, btn, byKeyboard);
-    });
+    if (isLinkProxy) {
+      btn.addEventListener('click', (ev) => {
+        if (ev.defaultPrevented) {
+          return;
+        }
+        if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || ev.button !== 0 || isReducedMotion()) {
+          triggerLinkCardFlip(rec);
+          return;
+        }
+        ev.preventDefault();
+        if (rec.destroyed || rec.recalling) {
+          return;
+        }
+        triggerLinkCardFlip(rec);
+        cancelLinkCardOpen(rec);
+        rec.openTimer = window.setTimeout(() => {
+          rec.openTimer = null;
+          if (rec.destroyed || rec.recalling) {
+            return;
+          }
+          window.open(item.url, '_blank', 'noopener,noreferrer');
+        }, Math.round(LINK_FLIP_SEC * 1000));
+      });
+      btn.addEventListener('auxclick', (ev) => {
+        if (ev.button === 1) {
+          triggerLinkCardFlip(rec);
+        }
+      });
+    } else if (deckKey === 'links') {
+      btn.addEventListener('click', () => {
+        triggerLinkCardFlip(rec);
+      });
+    } else {
+      btn.addEventListener('click', (ev) => {
+        const byKeyboard = ev.detail === 0;
+        triggerCardOpen(rec, btn, byKeyboard);
+      });
+    }
     btn.addEventListener('keydown', (ev) => {
       handleCardKeyNav(ev, idx);
     });
@@ -3665,7 +4114,10 @@ function buildCardAriaLabel(deckKey, item) {
     return `${item.name}, ${item.language || 'project'}, ${item.stars_formatted || item.stars || 0} stars${hosts > 0 ? `, ${hosts} package hosts` : ''}. Open details.`;
   }
   if (deckKey === 'links') {
-    return `${item.title} (${item.category || 'Link'})${item.badge ? `, ${item.badge}` : ''}. Open details.`;
+    const primaryStat = selectPrimaryLinkStat(item);
+    const statPart = primaryStat ? ` — ${primaryStat.label.toLowerCase()} ${primaryStat.value}` : '';
+    const badgePart = item.badge ? `, ${item.badge}` : '';
+    return `${item.title}${statPart}${badgePart} (opens in new tab)`;
   }
   if (deckKey === 'blog') {
     return `${item.title} (${item.category || 'Blog'})${item.badge ? `, ${item.badge}` : ''}. Open details.`;
@@ -5008,6 +5460,14 @@ function onTick(ticker) {
     const isHovered = !state.modalOpen && !rec.pickedUp && rec.dealt && (state.hoveredCardId === rec.id || state.focusedCardId === rec.id);
 
     if (reduced) {
+      rec.flipActive = false;
+      rec.flipElapsed = 0;
+      if (rec.showingBack) {
+        rec.showingBack = false;
+        rec.cardMesh.texture = rec.texture;
+      }
+      rec.shadowSprite.scale.set(1, 1);
+      rec.shadowSprite.alpha = p.shadowAlpha;
       rec.x = rec.homeX;
       rec.y = rec.homeY;
       rec.rot = rec.baseRot;
@@ -5060,6 +5520,75 @@ function onTick(ticker) {
       rec.container.rotation = rec.rot;
       rec.container.scale.set(rec.scaleX, rec.scaleY);
       rec.container.visible = true;
+    }
+
+    // In-place 360-degree lift, flip, and return animation for clicked Links cards
+    if (rec.flipActive) {
+      rec.flipElapsed += dt;
+      const u = Math.min(1, rec.flipElapsed / LINK_FLIP_SEC);
+      const e = u < 0.5
+        ? 4 * u * u * u
+        : 1 - Math.pow(-2 * u + 2, 3) / 2;
+      const angle = e * Math.PI * 2;
+      const lift = Math.sin(u * Math.PI);
+      const flipScale = cardScale * (1 + lift * 0.14);
+      const flipLiftY = -lift * 16;
+      const showingBack = angle > Math.PI * 0.5 && angle < Math.PI * 1.5;
+
+      if (showingBack !== rec.showingBack) {
+        rec.showingBack = showingBack;
+        rec.cardMesh.texture = showingBack ? getCardBackTexture(p) : rec.texture;
+      }
+
+      const flipLerp = Math.min(1, dt * 24);
+      rec.x += (rec.homeX - rec.x) * flipLerp;
+      rec.y += (rec.homeY + flipLiftY - rec.y) * flipLerp;
+      rec.vx = 0;
+      rec.vy = 0;
+      rec.rot += (rec.baseRot * (1 - lift) - rec.rot) * flipLerp;
+      rec.vRot = 0;
+      rec.scaleX = flipScale;
+      rec.scaleY = flipScale;
+
+      rec.container.position.set(rec.x, rec.y);
+      rec.container.rotation = rec.rot;
+      rec.container.scale.set(rec.scaleX, rec.scaleY);
+      rec.container.zIndex = 260;
+
+      const rawRotY = showingBack
+        ? angle - Math.PI
+        : (angle >= Math.PI * 1.5 ? angle - Math.PI * 2 : angle);
+      const maxHalf = Math.PI * 0.5 - 0.035;
+      const effRotY = Math.max(-maxHalf, Math.min(maxHalf, rawRotY));
+      const effRotX = lift * (7 * (Math.PI / 180));
+      applyCardPerspective(rec, effRotX, effRotY);
+      rec.isTilted = true;
+
+      const cosMag = Math.abs(Math.cos(angle));
+      rec.shadowSprite.x = 0;
+      rec.shadowSprite.y = 10 + lift * 18;
+      rec.shadowSprite.scale.set(Math.max(0.16, cosMag), 1);
+      rec.shadowSprite.alpha = p.shadowAlpha * (1 - lift * 0.25);
+
+      const sheen = p.foilAlpha * 1.2 * lift * cosMag;
+      rec.foilMeshA.alpha = sheen;
+      rec.foilMeshB.alpha = sheen * 0.5;
+
+      if (u >= 1) {
+        rec.flipActive = false;
+        rec.flipElapsed = 0;
+        if (rec.showingBack) {
+          rec.showingBack = false;
+          rec.cardMesh.texture = rec.texture;
+        }
+        rec.tiltX = 0;
+        rec.tiltY = 0;
+        applyCardPerspective(rec, 0, 0);
+        rec.isTilted = false;
+        rec.shadowSprite.scale.set(1, 1);
+        rec.shadowSprite.alpha = p.shadowAlpha;
+      }
+      continue;
     }
 
     // Periodic enticing jiggle on the About Bio hero card
@@ -6722,7 +7251,18 @@ function applyBackFaceBranding(deckKey, item) {
   }
 }
 
+function triggerLinkCardFlip(rec) {
+  if (!rec || rec.destroyed || rec.recalling || isReducedMotion()) {
+    return;
+  }
+  rec.flipActive = true;
+  rec.flipElapsed = 0;
+}
+
 function triggerCardOpen(rec, triggerEl, byKeyboard) {
+  if (!rec || rec.deckKey === 'links') {
+    return;
+  }
   if (state.modalPhase !== 'closed' || !els.modal || !els.flipFloatWrap || !els.flipCard || !els.flipBack) {
     return;
   }
