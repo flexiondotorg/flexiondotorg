@@ -71,8 +71,6 @@ haberdasher:
     - "brew.wimpys.world"
     - "scoop.wimpys.world"
     - "nix.wimpys.world"
-  png_fallbacks:
-    wimpysworld/ia-get: "assets/ia-get.png"
 
 projects:
   - repo: wimpysworld/extra-life
@@ -83,6 +81,7 @@ projects:
     language: Nix
     logo: assets/logo.png
   - repo: wimpysworld/nothing-but-nix
+    language: Shell
 
 feeds:
   podcast:
