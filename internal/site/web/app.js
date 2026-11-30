@@ -173,6 +173,8 @@ const CARD_TEX_W = CARD_W + CARD_PAD * 2;
 const CARD_TEX_H = CARD_H + CARD_PAD * 2;
 const CARD_RADIUS = 14;
 const TEX_SCALE = 2;
+const MODAL_MAX_W = 619;
+const MODAL_MAX_H = 868;
 
 const PALETTES = {
   mocha: {
@@ -487,12 +489,27 @@ function announce(msg) {
   }, 20);
 }
 
+function isSafeRelativeBlogPath(raw) {
+  if (typeof raw !== 'string') {
+    return false;
+  }
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\\')) {
+    return false;
+  }
+  return trimmed === '/blog' || trimmed.startsWith('/blog/') || trimmed.startsWith('/blog?') || trimmed.startsWith('/blog#');
+}
+
 function isSafeURL(raw) {
   if (typeof raw !== 'string') {
     return false;
   }
-  const trimmed = raw.trim().toLowerCase();
-  return trimmed.startsWith('https://') || trimmed.startsWith('http://') || trimmed.startsWith('mailto:');
+  const trimmed = raw.trim();
+  const lower = trimmed.toLowerCase();
+  if (lower.startsWith('https://') || lower.startsWith('http://') || lower.startsWith('mailto:')) {
+    return true;
+  }
+  return isSafeRelativeBlogPath(trimmed);
 }
 
 function isSafeImageURI(raw) {
@@ -537,15 +554,26 @@ function shouldSuppressModalEscape() {
 
 function linkEl(href, className, text) {
   const a = el('a', className, text);
+  let spaTarget = '';
   if (isSafeURL(href)) {
-    a.href = href;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
+    const blogNav = isBlogSPANavigableURL(href);
+    if (blogNav.ok) {
+      spaTarget = blogNav.pathWithSearchHash;
+      a.href = spaTarget;
+    } else {
+      a.href = href;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+    }
   } else {
     a.href = '#';
   }
   a.addEventListener('click', (ev) => {
     ev.stopPropagation();
+    if (spaTarget && !ev.defaultPrevented && !ev.metaKey && !ev.ctrlKey && !ev.shiftKey && !ev.altKey && ev.button === 0) {
+      ev.preventDefault();
+      navigateBlogSPA(spaTarget);
+    }
   });
   return a;
 }
@@ -838,9 +866,13 @@ function loadBitmapImage(src) {
   });
 }
 
+function cardArtworkCacheKey(deckKey, item, p) {
+  return `${p.name}|${deckKey}|${(item && (item.id || item.name || item.title)) || ''}`;
+}
+
 async function resolveCardArtwork(deckKey, item, p) {
   const accent = resolveCardAccent(deckKey, item, p);
-  const cacheKey = `${p.name}|${deckKey}|${item.id || item.name || item.title}`;
+  const cacheKey = cardArtworkCacheKey(deckKey, item, p);
   if (state.artworkCache.has(cacheKey)) {
     return state.artworkCache.get(cacheKey);
   }
@@ -1215,12 +1247,14 @@ function drawBioHeroCardToCanvas(ctx, item, p, artwork) {
   ctx.restore();
 }
 
-function drawCardFaceToCanvas(canvas, deckKey, item, p, artwork) {
+function drawCardFaceToCanvas(canvas, deckKey, item, p, artwork, renderScale = TEX_SCALE, pad = CARD_PAD) {
   const ctx = canvas.getContext('2d');
   ctx.save();
-  ctx.setTransform(TEX_SCALE, 0, 0, TEX_SCALE, 0, 0);
-  ctx.clearRect(0, 0, CARD_TEX_W, CARD_TEX_H);
-  ctx.translate(CARD_PAD, CARD_PAD);
+  ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.clearRect(0, 0, CARD_W + pad * 2, CARD_H + pad * 2);
+  ctx.translate(pad, pad);
 
   if (deckKey === 'about') {
     drawBioHeroCardToCanvas(ctx, item, p, artwork);
@@ -3014,7 +3048,7 @@ function dealScrabbleAbout() {
   const bioItem = buildBioHeroItem();
   const bioCardId = 'about-bio';
   const cardScale = state.layout.cardScale || 1;
-  const deckScale = Math.max(0.45, state.layout.deckW / CARD_W);
+  const deckScale = Math.max(0.32, (state.layout.deckW / CARD_W) * cardScale);
   const effW = CARD_W * cardScale;
   const effH = CARD_H * cardScale;
 
@@ -3598,15 +3632,6 @@ function dealDeck(deckKey) {
       }
     });
     btn.addEventListener('click', (ev) => {
-      if (deckKey === 'blog') {
-        const postURL = (rec.item && rec.item.url) || '/blog/';
-        if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) {
-          window.open(postURL, '_blank', 'noopener,noreferrer');
-          return;
-        }
-        navigateBlogSPA(postURL);
-        return;
-      }
       const byKeyboard = ev.detail === 0;
       triggerCardOpen(rec, btn, byKeyboard);
     });
@@ -3643,7 +3668,7 @@ function buildCardAriaLabel(deckKey, item) {
     return `${item.title} (${item.category || 'Link'})${item.badge ? `, ${item.badge}` : ''}. Open details.`;
   }
   if (deckKey === 'blog') {
-    return `${item.title} (${item.category || 'Blog'})${item.badge ? `, ${item.badge}` : ''}. Read post.`;
+    return `${item.title} (${item.category || 'Blog'})${item.badge ? `, ${item.badge}` : ''}. Open details.`;
   }
   return `${item.title} (${item.category || 'Media'})${item.badge ? `, ${item.badge}` : ''}. Open details.`;
 }
@@ -6533,8 +6558,35 @@ function buildModalContent(deckKey, item) {
   return scroll;
 }
 
-function captureCardFrontDataURL(rec) {
-  if (!rec || !rec.canvas) {
+function fallbackModalDimensions() {
+  const h = Math.min(MODAL_MAX_H, window.innerHeight * 0.9, (window.innerWidth * 0.9 * CARD_H) / CARD_W);
+  const w = Math.min(MODAL_MAX_W, (h * CARD_W) / CARD_H);
+  return { w, h };
+}
+
+function captureCardFrontDataURL(rec, targetH) {
+  if (!rec) {
+    return '';
+  }
+  const desiredH = Number(targetH) > 0 ? Number(targetH) : fallbackModalDimensions().h;
+  const scale = Math.min(4, Math.max(TEX_SCALE, Math.ceil((desiredH / CARD_H) * (window.devicePixelRatio || 1))));
+
+  if (rec.deckKey && rec.item && typeof drawCardFaceToCanvas === 'function') {
+    try {
+      const p = palette();
+      const cacheKey = cardArtworkCacheKey(rec.deckKey, rec.item, p);
+      const artwork = state.artworkCache.has(cacheKey) ? state.artworkCache.get(cacheKey) : null;
+      const hiRes = document.createElement('canvas');
+      hiRes.width = Math.round(CARD_W * scale);
+      hiRes.height = Math.round(CARD_H * scale);
+      drawCardFaceToCanvas(hiRes, rec.deckKey, rec.item, p, artwork, scale, 0);
+      return hiRes.toDataURL('image/png');
+    } catch (_) {
+      // Fall back to cropping the tabletop texture canvas below.
+    }
+  }
+
+  if (!rec.canvas) {
     return '';
   }
   try {
@@ -6553,12 +6605,12 @@ function captureCardFrontDataURL(rec) {
   }
 }
 
-function mountFrontFaceSnapshot(rec) {
+function mountFrontFaceSnapshot(rec, targetH) {
   if (!els.flipFront) {
     return;
   }
   els.flipFront.textContent = '';
-  const dataURL = captureCardFrontDataURL(rec);
+  const dataURL = captureCardFrontDataURL(rec, targetH);
   if (dataURL) {
     const img = document.createElement('img');
     img.className = 'flip-front-img';
@@ -6690,7 +6742,6 @@ function triggerCardOpen(rec, triggerEl, byKeyboard) {
   const startH = CARD_H * (rec.scaleY || cardScale);
 
   stopActiveMediaPlayer();
-  mountFrontFaceSnapshot(rec);
   applyBackFaceBranding(rec.deckKey, rec.item);
   els.flipBack.textContent = '';
   els.flipBack.appendChild(buildModalContent(rec.deckKey, rec.item));
@@ -6700,6 +6751,12 @@ function triggerCardOpen(rec, triggerEl, byKeyboard) {
 
   els.modal.hidden = false;
   document.body.classList.add('modal-open');
+
+  const fallback = fallbackModalDimensions();
+  const rect = els.flipFloatWrap.getBoundingClientRect();
+  const targetW = rect.width || fallback.w;
+  const targetH = rect.height || fallback.h;
+  mountFrontFaceSnapshot(rec, targetH);
 
   if (isReducedMotion() || !state.app) {
     if (rec && !rec.destroyed) {
@@ -6714,9 +6771,6 @@ function triggerCardOpen(rec, triggerEl, byKeyboard) {
     return;
   }
 
-  const rect = els.flipFloatWrap.getBoundingClientRect();
-  const targetW = rect.width || Math.min(440, window.innerWidth * 0.9);
-  const targetH = rect.height || Math.min(616, window.innerHeight * 0.86);
   const targetCx = rect.left + targetW / 2;
   const targetCy = rect.top + targetH / 2;
 
@@ -6787,9 +6841,10 @@ function closeDetailModal() {
   els.flipFloatWrap.classList.remove('is-floating');
   els.flipCard.classList.remove('is-settled');
 
+  const fallback = fallbackModalDimensions();
   const rect = els.flipFloatWrap.getBoundingClientRect();
-  const fromW = rect.width || Math.min(440, window.innerWidth * 0.9);
-  const fromH = rect.height || Math.min(616, window.innerHeight * 0.86);
+  const fromW = rect.width || fallback.w;
+  const fromH = rect.height || fallback.h;
   const fromCx = rect.left + fromW / 2;
   const fromCy = rect.top + fromH / 2;
   const startTime = performance.now();

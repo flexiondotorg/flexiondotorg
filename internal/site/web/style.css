@@ -1609,8 +1609,9 @@ button {
 .flip-float-wrap {
   position: relative;
   z-index: 1;
-  width: min(440px, 90vw);
-  height: min(616px, 86vh);
+  height: min(868px, 90dvh, calc(90vw * 314 / 224));
+  width: auto;
+  aspect-ratio: 224 / 314;
   outline: 1px solid transparent;
   -webkit-font-smoothing: antialiased;
 }
@@ -1655,7 +1656,7 @@ button {
   overflow: hidden;
   pointer-events: none;
   background: transparent;
-  border-radius: 6.25% / 4.46%;
+  border-radius: 18px;
   box-shadow: var(--modal-shadow);
 }
 
@@ -2725,6 +2726,11 @@ a.detail-stat.is-fresh:hover {
 @media (max-width: 640px) {
   .modal-backdrop {
     padding: 12px;
+  }
+
+  .flip-float-wrap {
+    height: min(868px, 90dvh, calc(94vw * 314 / 224));
+    width: auto;
   }
 
   .flip-back-scroll {
