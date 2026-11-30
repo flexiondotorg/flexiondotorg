@@ -45,8 +45,8 @@ Run every command from the repository root inside the Nix development shell:
 - Put the reusable profile README generator CLI in `cmd/vitrine/` and place shared fetchers, renderers, and domain packages in `internal/`.
 - Keep the profile README refresh workflow in `.github/workflows/vitrine.yml` and deploy `https://wimpys.world` through Cloudflare Workers Static Assets (`wrangler.jsonc`, Worker `wimpys-world`).
 - Keep `wimpys-world` on the `wimpys.world` Custom Domain. The companion `flexiondotorg/blog` Worker (`wimpys-world-blog`) serves `wimpys.world/blog` and `wimpys.world/blog/*` via Cloudflare Worker Routes (which take precedence over the Custom Domain), and Cloudflare 301 Redirect Rules forward `blog.wimpys.world/*` to `https://wimpys.world/blog/*`.
-- Maintain the 5-deck tabletop (`About` default landing with 14 rotating `7 x 7` Scrabble mini-boards, `Projects`, `Links` with the `Bio` card and `Discord` title, `Media` with Podcasts and dual-feed `UULF`/`UULV` YouTube embeds, and `Blog`).
-- Keep the header brand as `Martin Wimpress` with no `.site-nav` pills, and swap `.header-search` with `.header-github-btn` in the right utility slot when `Blog` is active.
+- Maintain the 5-deck tabletop (`About` default landing with the interactive Bio hero card above the Scrabble tiles and 14 rotating `7 x 7` Scrabble mini-boards, `Projects`, `Links` with `Discord`, `Media` with Podcasts and dual-feed `UULF`/`UULV` YouTube embeds, and `Blog`).
+- Keep the header brand as text-only `Martin Wimpress` (no `W` badge and no `.site-nav` pills), and swap `.header-search` with `.header-github-btn` in the right utility slot when `Blog` is active.
 - Keep the persistent SPA Blog shell in `internal/site/web/app.js`, `index.html`, and `style.css`: selecting `Blog` runs `fetch('/blog/')` in parallel with deck or Scrabble recall, then swaps `#blog-spa-header`, `#blog-spa-pagination`, PixiJS Blog cards parsed from Hugo's `#blog-cards-data` JSON, and `#blog-article-view` (lazy-loading `/blog/css/chroma.css`) via `history.pushState` and `popstate` with zero WebGL reload.
 - Store generated profile README SVGs on the dedicated `assets` branch, never on `main`.
 - Do not commit dynamically generated `https://wimpys.world` site HTML (`dist/` or `.cache/`) to the repository. Build and deploy it via Cloudflare Workers Builds or `just publish`.
@@ -55,11 +55,21 @@ Run every command from the repository root inside the Nix development shell:
 - Put custom build, test, or lint hooks in `just/project/build.sh`, `just/project/test.sh`, or `just/project/lint.sh`. Do not edit Tailor-managed `just/tailor.just`.
 - Update `.tailor.yml` instead of files marked `alteration: always` (`SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SUPPORT.md`, and Tailor-managed workflows).
 
+## Visual design language
+
+Apply these rules consistently across Vitrine README SVGs, `wimpys.world`, and the companion `/blog/` site:
+
+- **Neutral structural borders:** Frame web cards, article sheets, pagers, TOCs, modals, and non-hero Vitrine SVGs with plain neutral grey borders (`1.5px solid var(--surface1)` on web surfaces; lifted subtly to `var(--overlay0)` on hover with shadow only). Never tint outer card borders with per-category colours or add multi-coloured corner glows.
+- **Single tapered top-edge highlight:** Where a component carries a signature accent (playing cards, Bio hero card, `.post-sheet`, `.pager-card`, `.post-card`, Open Graph card, and Vitrine hero/section SVGs), use one thin (`1–2px`) tapered Mauve -> Blue -> Teal top-edge gradient (`transparent -> mauve -> blue -> teal -> transparent`). Never use thick `3–4px` flat category bars or full-perimeter coloured outlines.
+- **Quiet internal colour punctuation:** Keep Catppuccin category accents scoped to small internal details (eyebrow dots, tag text, links, avatar ring) rather than whole container borders.
+- **Restrained motion:** Keep ambient animations calm and periodic (gentle idle float, periodic Bio card jiggle paused on hover, staggered `16–24s` SVG glints invisible at rest) and honour `prefers-reduced-motion: reduce` everywhere.
+- **Shared identity and assets:** Text-only `Martin Wimpress` header (no brand icon), vendored circular GitHub avatar for favicons (`favicon.png`) and the Bio card (`avatar.png`), shared `1280 x 640` Open Graph image at `https://wimpys.world/og.png`, `Work Sans` for UI and headings, `Fira Code` for code and metadata, and Catppuccin Mocha + Latte tokens.
+
 ## Companion repository
 
 This repository pairs with `flexiondotorg/blog` (`https://wimpys.world/blog/`, Worker `wimpys-world-blog`).
 
-- Keep shared chrome identical across `wimpys.world` (`internal/site/web/`) and `/blog/`: sticky frosted header (`min(1320px, 100%)`, `1.5px` aurora bottom hairline, `40px` `W` badge, `Martin Wimpress` brand, no `.site-nav` pills, `184px x 36px` right utility slot, three-way theme switch), three-column frosted footer (`0.88rem`, `6px` CSS circle pip, copyright, stack credit, `Sponsor ♥`), `scrollbar-gutter: stable`, and `overflow-x: clip`.
+- Keep shared chrome identical across `wimpys.world` (`internal/site/web/`) and `/blog/`: sticky frosted header (`min(1320px, 100%)`, `1.5px` aurora bottom hairline, text-only `Martin Wimpress` brand with no `W` badge and no `.site-nav` pills, `184px x 36px` right utility slot, three-way theme switch), circular GitHub avatar favicon (`favicon.png`), shared `https://wimpys.world/og.png` (`1280 x 640`), three-column frosted footer (`0.88rem`, `6px` CSS circle pip, copyright, stack credit, `Sponsor ♥`), `scrollbar-gutter: stable`, and `overflow-x: clip`.
 - Keep Catppuccin Mocha and Latte tokens, `Work Sans` and `Fira Code` fonts, and the shared `localStorage` theme key (`wimpys-world-theme`) aligned across both sites.
 - Keep the clock-synced neutral mist/smoke WebGL swirl stops (`#101114`, `#17191e`, `#20232a`, `#2a2e37` for Mocha and `#e4e6ea`, `#dadde3`, `#cfd3db`, `#c5cad4` for Latte), swirl clock `(Date.now() / 1000) % (200 * Math.PI)`, and static reduced-motion phase `42.0` identical across both sites.
 - Keep PixiJS card geometry and edge rendering aligned (`CARD_PAD = 2`, `maxAnisotropy: 4`, feathered top neon curve `2.4 px` / `1.2 px`, and the 14 `MINI_SCRABBLE_BOARDS`).
