@@ -385,7 +385,7 @@ func isStaticFallbackStats(stats []StatRow) bool {
 	}
 	for _, st := range stats {
 		switch strings.ToUpper(strings.TrimSpace(st.Label)) {
-		case "SITE", "HANDLE", "PROFILE", "GITHUB":
+		case "SITE", "HANDLE", "PROFILE", "GITHUB", "CHANNEL", "CREATOR":
 		default:
 			return false
 		}

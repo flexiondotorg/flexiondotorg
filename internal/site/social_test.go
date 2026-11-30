@@ -134,3 +134,39 @@ func TestParseYouTubeChannelStatsFallbacks(t *testing.T) {
 		t.Errorf("buildYouTubeCandidateURLs = %v, want [@WimpysWorld, /WimpysWorld, ...]", candidates)
 	}
 }
+
+func TestParseYouTubeChannelStatsIgnoresFeaturedChannels(t *testing.T) {
+	t.Parallel()
+
+	featuredPrefix := `{"contents":{"twoColumnBrowseResultsRenderer":{"tabs":[{"tabRenderer":{"content":{"sectionListRenderer":{"contents":[{"itemSectionRenderer":{"contents":[{"shelfRenderer":{"content":{"horizontalListRenderer":{"items":[{"gridChannelRenderer":{"title":{"simpleText":"Wimpy's World of Linux Gaming"},"subscriberCountText":{"accessibility":{"accessibilityData":{"label":"191 subscribers"}},"simpleText":"191 subscribers"},"videoCountText":{"simpleText":"12 videos"}}}]}}}}]}}]}}}}]}},`
+
+	t.Run("structured pageHeaderRenderer ignores earlier gridChannelRenderer", func(t *testing.T) {
+		t.Parallel()
+
+		htmlDoc := `<html><script>var ytInitialData = ` + featuredPrefix + `"header":{"pageHeaderRenderer":{"content":{"pageHeaderViewModel":{"metadata":{"contentMetadataViewModel":{"metadataRows":[{"metadataParts":[{"text":{"content":"@WimpysWorld"}}]},{"metadataParts":[{"text":{"content":"4.48K subscribers"}},{"text":{"content":"144 videos"}}]}]}}}}}}};</script></html>`
+		got := parseYouTubeChannelStats(htmlDoc)
+		if got != (SocialProfile{Subscribers: "4.48K", Videos: "144"}) {
+			t.Errorf("parseYouTubeChannelStats(structured) = %+v, want {Subscribers:4.48K Videos:144}", got)
+		}
+	})
+
+	t.Run("header-scoped regex fallback ignores earlier gridChannelRenderer", func(t *testing.T) {
+		t.Parallel()
+
+		htmlDoc := `<html><script>var ytInitialData = ` + featuredPrefix + `"header":{"futureHeaderRenderer":{"summary":{"label":"4.48K subscribers"},"counts":{"simpleText":"144 videos"}}}};</script></html>`
+		got := parseYouTubeChannelStats(htmlDoc)
+		if got != (SocialProfile{Subscribers: "4.48K", Videos: "144"}) {
+			t.Errorf("parseYouTubeChannelStats(header regex fallback) = %+v, want {Subscribers:4.48K Videos:144}", got)
+		}
+	})
+
+	t.Run("missing header does not fall back to featured channel counts", func(t *testing.T) {
+		t.Parallel()
+
+		htmlDoc := `<html><script>var ytInitialData = ` + featuredPrefix + `"metadata":{"channelMetadataRenderer":{"title":"Wimpy's World"}}};</script></html>`
+		got := parseYouTubeChannelStats(htmlDoc)
+		if got != (SocialProfile{}) {
+			t.Errorf("parseYouTubeChannelStats(no header) = %+v, want empty SocialProfile", got)
+		}
+	})
+}

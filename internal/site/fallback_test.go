@@ -270,3 +270,58 @@ func TestMergeFallbackPreservesCachedYouTubeCards(t *testing.T) {
 		t.Errorf("legacy cached video not backfilled: %+v", current.Media[2])
 	}
 }
+
+func TestMergeFallbackRestoresStaticChannelAndCreatorLinkStats(t *testing.T) {
+	t.Parallel()
+
+	fallback := &SiteData{
+		Links: []LinkCard{
+			{
+				ID:    "youtube",
+				Stats: []StatRow{{Label: "SUBSCRIBERS", Value: "4.48K"}, {Label: "VIDEOS", Value: "144"}},
+			},
+			{
+				ID:    "twitch",
+				Stats: []StatRow{{Label: "FOLLOWERS", Value: "1,533"}},
+			},
+			{
+				ID:    "itchio",
+				Stats: []StatRow{{Label: "GAMES", Value: "2"}},
+			},
+		},
+	}
+
+	current := &SiteData{
+		Links: []LinkCard{
+			{
+				ID:    "youtube",
+				Title: "YouTube",
+				Stats: []StatRow{{Label: "CHANNEL", Value: "@WimpysWorld"}},
+			},
+			{
+				ID:    "twitch",
+				Title: "Twitch",
+				Stats: []StatRow{{Label: "CHANNEL", Value: "WimpysWorld"}},
+			},
+			{
+				ID:    "itchio",
+				Title: "itch.io",
+				Stats: []StatRow{{Label: "CREATOR", Value: "wimpysworld.itch.io"}},
+			},
+		},
+	}
+
+	report := MergeFallback(current, fallback, nil)
+	if report.LinksRestored != 3 {
+		t.Fatalf("LinksRestored = %d, want 3", report.LinksRestored)
+	}
+	if len(current.Links[0].Stats) != 2 || current.Links[0].Stats[0] != (StatRow{Label: "SUBSCRIBERS", Value: "4.48K"}) {
+		t.Errorf("youtube stats = %+v, want cached SUBSCRIBERS 4.48K + VIDEOS 144", current.Links[0].Stats)
+	}
+	if len(current.Links[1].Stats) != 1 || current.Links[1].Stats[0] != (StatRow{Label: "FOLLOWERS", Value: "1,533"}) {
+		t.Errorf("twitch stats = %+v, want cached FOLLOWERS 1,533", current.Links[1].Stats)
+	}
+	if len(current.Links[2].Stats) != 1 || current.Links[2].Stats[0] != (StatRow{Label: "GAMES", Value: "2"}) {
+		t.Errorf("itchio stats = %+v, want cached GAMES 2", current.Links[2].Stats)
+	}
+}

@@ -388,83 +388,111 @@ func parseYouTubeChannelStats(htmlDoc string) SocialProfile {
 	rawJSON := rest[:end]
 
 	var payload struct {
-		Header struct {
-			PageHeaderRenderer struct {
-				Content struct {
-					PageHeaderViewModel struct {
-						Metadata struct {
-							ContentMetadataViewModel struct {
-								MetadataRows []struct {
-									MetadataParts []struct {
-										Text struct {
-											Content string `json:"content"`
-										} `json:"text"`
-									} `json:"metadataParts"`
-								} `json:"metadataRows"`
-							} `json:"contentMetadataViewModel"`
-						} `json:"metadata"`
-					} `json:"pageHeaderViewModel"`
-				} `json:"content"`
-			} `json:"pageHeaderRenderer"`
-			C4TabbedHeaderRenderer struct {
-				SubscriberCountText struct {
-					SimpleText string `json:"simpleText"`
-				} `json:"subscriberCountText"`
-				VideosCountText struct {
-					Runs []struct {
-						Text string `json:"text"`
-					} `json:"runs"`
-				} `json:"videosCountText"`
-			} `json:"c4TabbedHeaderRenderer"`
-		} `json:"header"`
+		Header json.RawMessage `json:"header"`
+	}
+	if err := json.Unmarshal([]byte(rawJSON), &payload); err != nil {
+		return SocialProfile{}
+	}
+	headerJSON := strings.TrimSpace(string(payload.Header))
+	if headerJSON == "" || headerJSON == "null" {
+		return SocialProfile{}
 	}
 
-	var prof SocialProfile
-	if err := json.Unmarshal([]byte(rawJSON), &payload); err == nil {
-		for _, row := range payload.Header.PageHeaderRenderer.Content.PageHeaderViewModel.Metadata.ContentMetadataViewModel.MetadataRows {
-			for _, part := range row.MetadataParts {
-				content := normalizeSpaces(part.Text.Content)
-				if prof.Subscribers == "" {
-					if m := reYTSubs.FindStringSubmatch(content); len(m) == 2 {
-						prof.Subscribers = strings.ToUpper(m[1])
-					}
-				}
-				if prof.Videos == "" {
-					if m := reYTVideos.FindStringSubmatch(content); len(m) == 2 {
-						prof.Videos = strings.ToUpper(m[1])
-					}
-				}
-			}
-		}
-
-		c4 := payload.Header.C4TabbedHeaderRenderer
-		if prof.Subscribers == "" && c4.SubscriberCountText.SimpleText != "" {
-			if m := reYTSubs.FindStringSubmatch(normalizeSpaces(c4.SubscriberCountText.SimpleText)); len(m) == 2 {
-				prof.Subscribers = strings.ToUpper(m[1])
-			}
-		}
-		if prof.Videos == "" && len(c4.VideosCountText.Runs) > 0 {
-			var b strings.Builder
-			for _, run := range c4.VideosCountText.Runs {
-				b.WriteString(run.Text)
-			}
-			if m := reYTVideos.FindStringSubmatch(normalizeSpaces(b.String())); len(m) == 2 {
-				prof.Videos = strings.ToUpper(m[1])
-			}
-		}
-	}
-
+	prof := parseYouTubeHeaderStructured(payload.Header)
 	if prof.Subscribers == "" {
-		if m := reYTJSONSubs.FindStringSubmatch(rawJSON); len(m) == 2 {
+		if m := reYTJSONSubs.FindStringSubmatch(headerJSON); len(m) == 2 {
 			prof.Subscribers = strings.ToUpper(m[1])
 		}
 	}
 	if prof.Videos == "" {
-		if m := reYTJSONVideos.FindStringSubmatch(rawJSON); len(m) == 2 {
+		if m := reYTJSONVideos.FindStringSubmatch(headerJSON); len(m) == 2 {
 			prof.Videos = strings.ToUpper(m[1])
 		}
 	}
 	return prof
+}
+
+func parseYouTubeHeaderStructured(rawHeader json.RawMessage) SocialProfile {
+	var header struct {
+		PageHeaderRenderer struct {
+			Content struct {
+				PageHeaderViewModel struct {
+					Metadata struct {
+						ContentMetadataViewModel struct {
+							MetadataRows []struct {
+								MetadataParts []struct {
+									Text struct {
+										Content string `json:"content"`
+									} `json:"text"`
+								} `json:"metadataParts"`
+							} `json:"metadataRows"`
+						} `json:"contentMetadataViewModel"`
+					} `json:"metadata"`
+				} `json:"pageHeaderViewModel"`
+			} `json:"content"`
+		} `json:"pageHeaderRenderer"`
+		C4TabbedHeaderRenderer struct {
+			SubscriberCountText struct {
+				SimpleText string `json:"simpleText"`
+				Runs       []struct {
+					Text string `json:"text"`
+				} `json:"runs"`
+			} `json:"subscriberCountText"`
+			VideosCountText struct {
+				SimpleText string `json:"simpleText"`
+				Runs       []struct {
+					Text string `json:"text"`
+				} `json:"runs"`
+			} `json:"videosCountText"`
+		} `json:"c4TabbedHeaderRenderer"`
+	}
+
+	var prof SocialProfile
+	if err := json.Unmarshal(rawHeader, &header); err != nil {
+		return prof
+	}
+
+	for _, row := range header.PageHeaderRenderer.Content.PageHeaderViewModel.Metadata.ContentMetadataViewModel.MetadataRows {
+		for _, part := range row.MetadataParts {
+			applyYouTubeStatText(&prof, part.Text.Content)
+		}
+	}
+
+	c4 := header.C4TabbedHeaderRenderer
+	applyYouTubeStatText(&prof, c4.SubscriberCountText.SimpleText)
+	if prof.Subscribers == "" && len(c4.SubscriberCountText.Runs) > 0 {
+		var b strings.Builder
+		for _, run := range c4.SubscriberCountText.Runs {
+			b.WriteString(run.Text)
+		}
+		applyYouTubeStatText(&prof, b.String())
+	}
+	applyYouTubeStatText(&prof, c4.VideosCountText.SimpleText)
+	if prof.Videos == "" && len(c4.VideosCountText.Runs) > 0 {
+		var b strings.Builder
+		for _, run := range c4.VideosCountText.Runs {
+			b.WriteString(run.Text)
+		}
+		applyYouTubeStatText(&prof, b.String())
+	}
+	return prof
+}
+
+func applyYouTubeStatText(prof *SocialProfile, raw string) {
+	content := normalizeSpaces(raw)
+	if content == "" {
+		return
+	}
+	if prof.Subscribers == "" {
+		if m := reYTSubs.FindStringSubmatch(content); len(m) == 2 {
+			prof.Subscribers = strings.ToUpper(m[1])
+		}
+	}
+	if prof.Videos == "" {
+		if m := reYTVideos.FindStringSubmatch(content); len(m) == 2 {
+			prof.Videos = strings.ToUpper(m[1])
+		}
+	}
 }
 
 func parseFediverseURL(rawURL string) (origin, acct string, ok bool) {
