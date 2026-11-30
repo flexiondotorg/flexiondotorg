@@ -10,18 +10,18 @@ const DECKS = [
 
 const ABOUT_LINES = [
   'WELCOME',
-  'CLICK THE DECKS TO ACCESS',
-  'MY PROJECTS, GAMES',
+  'CLICK THE DECKS TO VIEW',
+  'MY PROJECTS, LINKS',
   'AND MEDIA',
 ];
 const ABOUT_LINES_NARROW = [
   'WELCOME',
   'CLICK THE DECKS',
-  'TO ACCESS',
+  'TO VIEW',
   'MY PROJECTS,',
-  'GAMES AND MEDIA',
+  'LINKS AND MEDIA',
 ];
-const ABOUT_SR_TEXT = 'Welcome. Click the decks to access my projects, games and media.';
+const ABOUT_SR_TEXT = 'Welcome. Click the decks to view my projects, links and media.';
 
 const SCRABBLE_POINTS = {
   A: 1, B: 3, C: 3, D: 2, E: 1, F: 4, G: 2, H: 4, I: 1,
@@ -3018,15 +3018,9 @@ function dealScrabbleAbout() {
   const effW = CARD_W * cardScale;
   const effH = CARD_H * cardScale;
 
-  const bioCanvas = document.createElement('canvas');
-  bioCanvas.width = Math.round(CARD_TEX_W * TEX_SCALE);
-  bioCanvas.height = Math.round(CARD_TEX_H * TEX_SCALE);
+  const { canvas: bioCanvas } = createCanvas(CARD_TEX_W, CARD_TEX_H);
   drawCardFaceToCanvas(bioCanvas, 'about', bioItem, p, null);
-  const bioTexture = PIXI.Texture.from(bioCanvas);
-  if (bioTexture && bioTexture.source) {
-    bioTexture.source.scaleMode = 'linear';
-    bioTexture.source.maxAnisotropy = 4;
-  }
+  const bioTexture = canvasToTexture(bioCanvas);
 
   const bioContainer = new PIXI.Container();
   bioContainer.zIndex = reduced ? 24 : 130;
@@ -5048,13 +5042,13 @@ function onTick(ticker) {
     let jiggleRot = 0;
     let jiggleScale = 1;
     if (rec.isBioHero && rec.dealt && !isHovered && !rec.pickedUp && !state.modalOpen) {
-      const cycle = t % 4.4;
-      if (cycle < 0.62) {
-        const u = cycle / 0.62;
+      const cycle = t % 3.0;
+      if (cycle < 0.68) {
+        const u = cycle / 0.68;
         const env = Math.sin(u * Math.PI);
-        jiggleRot = Math.sin(u * Math.PI * 3) * env * (3.4 * (Math.PI / 180));
-        jiggleY = -env * 5.0;
-        jiggleScale = 1 + env * 0.025;
+        jiggleRot = Math.sin(u * Math.PI * 3) * env * (4.4 * (Math.PI / 180));
+        jiggleY = -env * 6.5;
+        jiggleScale = 1 + env * 0.035;
       }
     }
 
