@@ -790,18 +790,21 @@ func TestRenderStatsStripFiveMetricsAndCompatibility(t *testing.T) {
 			t.Errorf("RenderStatsStrip(5) missing %q", want)
 		}
 	}
-	// Smallest metric (Issues=684, col 3) lands first at 1.4s (2.33%); largest (Stars=24,810, col 0) lands last at 2.8s (4.67%).
-	if !strings.Contains(s, "2.33% { transform: translateY(0px); }") {
-		t.Errorf("RenderStatsStrip(5) missing 1.4s (2.33%%) earliest finish keyframe")
+	// Smallest metric (Issues=684, col 3) lands first at 2.2s (3.67%); largest (Stars=24,810, col 0) lands last at 6.0s (10.00%).
+	if !strings.Contains(s, "0%, 1.00% { transform: translateY(") {
+		t.Errorf("RenderStatsStrip(5) missing 0.6s (1.00%%) initial hold at 0")
 	}
-	if !strings.Contains(s, "4.67% { transform: translateY(0px); }") {
-		t.Errorf("RenderStatsStrip(5) missing 2.8s (4.67%%) latest finish keyframe")
+	if !strings.Contains(s, "3.67% { transform: translateY(0px); }") {
+		t.Errorf("RenderStatsStrip(5) missing 2.2s (3.67%%) earliest finish keyframe")
 	}
-	if !strings.Contains(s, `vitrine-sparkle-0" style="animation-delay:1.40s"`) {
-		t.Errorf("RenderStatsStrip(5) missing 1.40s arrival sparkle delay for smallest metric")
+	if !strings.Contains(s, "10.00% { transform: translateY(0px); }") {
+		t.Errorf("RenderStatsStrip(5) missing 6.0s (10.00%%) latest finish keyframe")
 	}
-	if !strings.Contains(s, `vitrine-sparkle-0" style="animation-delay:2.80s"`) {
-		t.Errorf("RenderStatsStrip(5) missing 2.80s arrival sparkle delay for largest metric")
+	if !strings.Contains(s, `vitrine-sparkle-0" style="animation-delay:2.20s"`) {
+		t.Errorf("RenderStatsStrip(5) missing 2.20s arrival sparkle delay for smallest metric")
+	}
+	if !strings.Contains(s, `vitrine-sparkle-0" style="animation-delay:6s"`) {
+		t.Errorf("RenderStatsStrip(5) missing 6s arrival sparkle delay for largest metric")
 	}
 	for _, divX := range []string{"168", "336", "504", "672"} {
 		wantLine := fmt.Sprintf(`x1="%s" y1="22" x2="%s" y2="76"`, divX, divX)

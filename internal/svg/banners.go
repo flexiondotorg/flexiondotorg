@@ -32,7 +32,8 @@ const (
 	statsCycleSeconds   = 60.0
 	statsOdoLineHeight  = 30.0
 	statsOdoBaseY       = 54.0
-	statsOdoSteps       = 10
+	statsOdoSteps       = 16
+	statsRollStartPct   = "1.00"  // 0.6s / 60s hold at 0 on initial load
 	statsResetStartPct  = "95.33" // 57.2s / 60s
 	statsResetFinishPct = "98.67" // 59.2s / 60s
 )
@@ -100,7 +101,7 @@ func assignOdometerFinishTimes(cols []statOdometerCol) {
 		return
 	}
 	if n == 1 {
-		cols[0].finishSec = 1.6
+		cols[0].finishSec = 2.6
 		return
 	}
 
@@ -115,13 +116,13 @@ func assignOdometerFinishTimes(cols []statOdometerCol) {
 		return cmp.Compare(cols[a].index, cols[b].index)
 	})
 
-	defaultFive := [5]float64{1.4, 1.8, 2.2, 2.5, 2.8}
+	defaultFive := [5]float64{2.2, 3.0, 3.9, 4.9, 6.0}
 	for rank, colIdx := range order {
 		if n == len(defaultFive) {
 			cols[colIdx].finishSec = defaultFive[rank]
 			continue
 		}
-		cols[colIdx].finishSec = 1.4 + (1.4*float64(rank))/float64(n-1)
+		cols[colIdx].finishSec = 2.2 + (3.8*float64(rank))/float64(n-1)
 	}
 }
 
@@ -233,7 +234,7 @@ func (r *Renderer) RenderStatsStrip(data StatsData) ([]byte, error) {
 			finishPct := fmt.Sprintf("%.2f", (col.finishSec/statsCycleSeconds)*100.0)
 			fmt.Fprintf(&odoCSS, `
   @keyframes vitrine-odo-%d {
-    0%% { transform: translateY(%spx); animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
+    0%%, %s%% { transform: translateY(%spx); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
     %s%% { transform: translateY(0px); }
     %s%% { transform: translateY(0px); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
     %s%% { transform: translateY(%spx); }
@@ -242,7 +243,7 @@ func (r *Renderer) RenderStatsStrip(data StatsData) ([]byte, error) {
   .vitrine-odo-%d {
     animation: vitrine-odo-%d 60s linear infinite;
   }`,
-				i, startY, finishPct, statsResetStartPct, statsResetFinishPct, startY, startY, i, i,
+				i, statsRollStartPct, startY, finishPct, statsResetStartPct, statsResetFinishPct, startY, startY, i, i,
 			)
 		}
 
