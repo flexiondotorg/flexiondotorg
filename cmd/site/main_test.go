@@ -484,6 +484,21 @@ func TestRunFetchesDualYouTubeFeedEvenWhenDisabledForVitrine(t *testing.T) {
   <entry><yt:videoId>both001</yt:videoId><title>Both Stream and Video</title><link rel="alternate" href="https://www.youtube.com/watch?v=both001"/><published>2026-11-23T10:00:00Z</published><media:group><media:description>Shared</media:description></media:group></entry>
   <entry><yt:videoId>live003</yt:videoId><title>Stream 3</title><link rel="alternate" href="https://www.youtube.com/watch?v=live003"/><published>2026-11-22T10:00:00Z</published><media:group><media:description>S3</media:description></media:group></entry>
 </feed>`))
+		case r.URL.Path == "/watch":
+			switch r.URL.Query().Get("v") {
+			case "vid0001":
+				_, _ = w.Write([]byte(`<meta itemprop="duration" content="PT25M10S">`))
+			case "live001":
+				_, _ = w.Write([]byte(`<meta itemprop="duration" content="PT3H10M0S">`))
+			case "both001":
+				_, _ = w.Write([]byte(`<script>{"lengthSeconds":"5400"}</script>`))
+			case "live003":
+				_, _ = w.Write([]byte(`<meta itemprop="duration" content="PT2H5M0S">`))
+			case "vid0003":
+				_, _ = w.Write([]byte(`<meta itemprop="duration" content="PT40M0S">`))
+			default:
+				http.NotFound(w, r)
+			}
 		default:
 			http.NotFound(w, r)
 		}
@@ -534,10 +549,11 @@ site:
 
 	var stderr bytes.Buffer
 	err := run(context.Background(), []string{"-config", cfgPath, "-out", outDir}, runtimeDeps{
-		now:          func() time.Time { return fixedNow },
-		httpClient:   srv.Client(),
-		githubClient: ghClient,
-		stderr:       &stderr,
+		now:                 func() time.Time { return fixedNow },
+		httpClient:          srv.Client(),
+		githubClient:        ghClient,
+		youtubeWatchBaseURL: srv.URL,
+		stderr:              &stderr,
 	})
 	if err != nil {
 		t.Fatalf("run failed: %v\nstderr:\n%s", err, stderr.String())
@@ -560,18 +576,19 @@ site:
 	}
 
 	wantOrder := []struct {
-		videoID string
-		kind    string
+		videoID  string
+		kind     string
+		duration string
 	}{
-		{"vid0001", "Video"},
-		{"live001", "Livestream"},
-		{"both001", "Livestream"},
-		{"live003", "Livestream"},
-		{"vid0003", "Video"},
+		{"vid0001", "Video", "25 min"},
+		{"live001", "Livestream", "3h 10m"},
+		{"both001", "Livestream", "1h 30m"},
+		{"live003", "Livestream", "2h 5m"},
+		{"vid0003", "Video", "40 min"},
 	}
 	for i, tc := range wantOrder {
-		if got.Media[i].VideoID != tc.videoID || got.Media[i].MediaKind != tc.kind || got.Media[i].Badge != tc.kind {
-			t.Errorf("Media[%d] = (video_id=%q, media_kind=%q, badge=%q), want (%q, %q)", i, got.Media[i].VideoID, got.Media[i].MediaKind, got.Media[i].Badge, tc.videoID, tc.kind)
+		if got.Media[i].VideoID != tc.videoID || got.Media[i].MediaKind != tc.kind || got.Media[i].Badge != tc.kind || got.Media[i].Duration != tc.duration {
+			t.Errorf("Media[%d] = (video_id=%q, media_kind=%q, badge=%q, duration=%q), want (%q, %q, %q)", i, got.Media[i].VideoID, got.Media[i].MediaKind, got.Media[i].Badge, got.Media[i].Duration, tc.videoID, tc.kind, tc.duration)
 		}
 	}
 }

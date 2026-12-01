@@ -915,6 +915,7 @@ func buildMedia(
 				IconSVG:     BrandIconSVG("youtube"),
 				Accent:      "red",
 				Badge:       mediaKind,
+				Duration:    entry.Duration,
 				PublishedAt: entry.PublishedAt,
 				DateLabel:   entry.DateLabel,
 				Age:         entry.Age,

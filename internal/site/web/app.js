@@ -1249,8 +1249,8 @@ function extractCardTopTrumpsModel(deckKey, item, p) {
     rows.push({ label: 'LATEST', value: (latest && (latest.age || latest.date_label)) || '—', valueColor: p.text });
     rows.push({ label: 'SITE', value: mediaHostLabel(item, 'wimpys.world/blog'), valueColor: p.subtext });
   } else {
-    rows.push({ label: 'PUBLISHED', value: item.date_label || item.age || '—', valueColor: p.text });
-    rows.push({ label: 'SITE', value: 'YouTube', valueColor: p.subtext });
+    rows.push({ label: 'DURATION', value: item.duration || '—', valueColor: p.text });
+    rows.push({ label: 'PUBLISHED', value: item.date_label || item.age || '—', valueColor: p.subtext });
   }
 
   return {
@@ -4122,7 +4122,15 @@ function buildCardAriaLabel(deckKey, item) {
   if (deckKey === 'blog') {
     return `${item.title} (${item.category || 'Blog'})${item.badge ? `, ${item.badge}` : ''}. Open details.`;
   }
-  return `${item.title} (${item.category || 'Media'})${item.badge ? `, ${item.badge}` : ''}. Open details.`;
+  const metaBits = [];
+  if (item.badge) {
+    metaBits.push(item.badge);
+  }
+  if (item.duration && item.duration !== item.badge) {
+    metaBits.push(item.duration);
+  }
+  const metaPart = metaBits.length > 0 ? `, ${metaBits.join(', ')}` : '';
+  return `${item.title} (${item.category || 'Media'})${metaPart}. Open details.`;
 }
 
 function handleCardKeyNav(ev, index) {
@@ -6755,6 +6763,12 @@ function buildModalHeader(deckKey, item, primaryURL) {
     } else if (item.kind === 'video' && item.media_kind) {
       parts.push(item.media_kind);
     }
+    if (deckKey === 'media' && item.duration) {
+      const hasAudioPlayer = Boolean(item.audio_url && isSafeURL(item.audio_url));
+      if (item.kind === 'video' || (item.kind === 'episode' && !hasAudioPlayer)) {
+        parts.push(item.duration);
+      }
+    }
     if (item.date_label) {
       parts.push(item.date_label);
     }
@@ -6973,31 +6987,35 @@ function buildModalContent(deckKey, item) {
       scroll.appendChild(pastSec);
     }
   } else if (deckKey === 'media' || deckKey === 'blog') {
-    const mediaStats = el('div', 'detail-stats');
-    if (item.episode) {
-      mediaStats.appendChild(el('span', 'detail-stat', `#${item.episode}`));
-    }
-    if (item.kind === 'video' && item.media_kind) {
-      mediaStats.appendChild(el('span', 'detail-stat', item.media_kind));
-    }
-    if (item.duration) {
-      mediaStats.appendChild(el('span', 'detail-stat', item.duration));
-    } else if (item.read_time_minutes > 0) {
-      mediaStats.appendChild(el('span', 'detail-stat', `${item.read_time_minutes} min read`));
-    }
-    if (item.date_label) {
-      mediaStats.appendChild(el('span', 'detail-stat', item.date_label));
-    } else if (item.age) {
-      mediaStats.appendChild(el('span', 'detail-stat', item.age));
-    }
-    if (mediaStats.childElementCount > 0) {
-      scroll.appendChild(mediaStats);
+    if (deckKey === 'blog') {
+      const mediaStats = el('div', 'detail-stats');
+      if (item.episode) {
+        mediaStats.appendChild(el('span', 'detail-stat', `#${item.episode}`));
+      }
+      if (item.kind === 'video' && item.media_kind) {
+        mediaStats.appendChild(el('span', 'detail-stat', item.media_kind));
+      }
+      if (item.duration) {
+        mediaStats.appendChild(el('span', 'detail-stat', item.duration));
+      } else if (item.read_time_minutes > 0) {
+        mediaStats.appendChild(el('span', 'detail-stat', `${item.read_time_minutes} min read`));
+      }
+      if (item.date_label) {
+        mediaStats.appendChild(el('span', 'detail-stat', item.date_label));
+      } else if (item.age) {
+        mediaStats.appendChild(el('span', 'detail-stat', item.age));
+      }
+      if (mediaStats.childElementCount > 0) {
+        scroll.appendChild(mediaStats);
+      }
     }
 
+    let hasVideoEmbed = false;
     if (item.kind === 'video' && isValidYouTubeVideoID(item.video_id)) {
       const videoEmbed = buildYouTubeVideoPlayer(item.video_id, item.title);
       if (videoEmbed) {
         scroll.appendChild(videoEmbed);
+        hasVideoEmbed = true;
       }
     }
 
@@ -7033,12 +7051,17 @@ function buildModalContent(deckKey, item) {
     } else if (item.kind === 'video') {
       primaryLabel = 'Watch on YouTube ↗';
     }
-    mediaActions.appendChild(linkEl(primaryHref, 'action-btn is-primary', primaryLabel));
-    if (item.site_url && item.site_url !== primaryHref && isSafeURL(item.site_url)) {
+    const showPrimaryAction = !(item.kind === 'video' && hasVideoEmbed);
+    if (showPrimaryAction) {
+      mediaActions.appendChild(linkEl(primaryHref, 'action-btn is-primary', primaryLabel));
+    }
+    if (item.site_url && (!showPrimaryAction || item.site_url !== primaryHref) && isSafeURL(item.site_url)) {
       const archiveLabel = item.kind === 'post' ? 'All Blog Posts ↗' : `All ${item.category || 'Entries'} ↗`;
       mediaActions.appendChild(linkEl(item.site_url, 'action-btn', archiveLabel));
     }
-    scroll.appendChild(mediaActions);
+    if (mediaActions.childElementCount > 0) {
+      scroll.appendChild(mediaActions);
+    }
 
     if (item.subscribe_links && item.subscribe_links.length > 0) {
       const subSec = el('div', 'detail-section');

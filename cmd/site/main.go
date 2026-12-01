@@ -45,6 +45,7 @@ type runtimeDeps struct {
 	githubClient          *gh.Client
 	socialFetcher         *site.SocialFetcher
 	haberdasherHostBaseFn func(host string) string
+	youtubeWatchBaseURL   string
 	stdout                io.Writer
 	stderr                io.Writer
 }
@@ -124,7 +125,7 @@ func run(ctx context.Context, args []string, deps runtimeDeps) error {
 	socialProfiles := fetchSocialProfiles(ctx, deps.httpClient, cfg.Site.Links, deps.socialFetcher, deps.stderr)
 	podcastItems := fetchFeed(ctx, deps.httpClient, cfg.Feeds.Podcast, "podcast", 0, deps.stderr)
 	blogItems := fetchFeed(ctx, deps.httpClient, cfg.Feeds.Blog, "blog", siteBlogMaxItems, deps.stderr)
-	youtubeItems := fetchYouTubeFeed(ctx, deps.httpClient, cfg.Feeds.YouTube, deps.stderr)
+	youtubeItems := fetchYouTubeFeed(ctx, deps.httpClient, cfg.Feeds.YouTube, deps.youtubeWatchBaseURL, deps.stderr)
 
 	logProgress("building portfolio site data...")
 	siteData, err := site.Build(site.Input{
@@ -422,6 +423,7 @@ func fetchYouTubeFeed(
 	ctx context.Context,
 	httpClient *http.Client,
 	feedCfg *config.FeedConfig,
+	watchBaseURL string,
 	stderr io.Writer,
 ) []rss.Item {
 	if feedCfg == nil || strings.TrimSpace(feedCfg.URL) == "" {
@@ -435,6 +437,9 @@ func fetchYouTubeFeed(
 	if err != nil {
 		fmt.Fprintf(stderr, "warning: youtube feed fetch failed: %v\n", err)
 		return nil
+	}
+	for _, durErr := range rss.EnrichYouTubeDurations(ctx, httpClient, items, watchBaseURL) {
+		fmt.Fprintf(stderr, "warning: youtube duration fetch failed: %v\n", durErr)
 	}
 	return items
 }

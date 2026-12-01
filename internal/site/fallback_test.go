@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -323,5 +324,102 @@ func TestMergeFallbackRestoresStaticChannelAndCreatorLinkStats(t *testing.T) {
 	}
 	if len(current.Links[2].Stats) != 1 || current.Links[2].Stats[0] != (StatRow{Label: "GAMES", Value: "2"}) {
 		t.Errorf("itchio stats = %+v, want cached GAMES 2", current.Links[2].Stats)
+	}
+}
+
+func TestMergeFallbackBackfillsYouTubeVideoDurations(t *testing.T) {
+	t.Parallel()
+
+	fallback := &SiteData{
+		Media: []MediaCard{
+			{
+				ID:       "youtube-1",
+				Kind:     "video",
+				Title:    "Old Position 1 Video",
+				URL:      "https://www.youtube.com/watch?v=OldVid_1111",
+				VideoID:  "OldVid_1111",
+				Duration: "3h 10m",
+			},
+			{
+				ID:       "youtube-2",
+				Kind:     "video",
+				Title:    "Cached By URL Only",
+				URL:      "https://www.youtube.com/watch?v=UrlVid_2222",
+				Duration: "42 min",
+			},
+			{
+				ID:       "youtube-3",
+				Kind:     "video",
+				Title:    "Cached Live Already Present",
+				URL:      "https://www.youtube.com/watch?v=LiveOk_3333",
+				VideoID:  "LiveOk_3333",
+				Duration: "55 min",
+			},
+			{
+				ID:       "youtube-4",
+				Kind:     "video",
+				Title:    "Cached ID Only",
+				Duration: "18 min",
+			},
+		},
+	}
+
+	current := &SiteData{
+		Media: []MediaCard{
+			{
+				ID:      "youtube-1",
+				Kind:    "video",
+				Title:   "Brand New Video At Slot 1",
+				URL:     "https://www.youtube.com/watch?v=NewVid_9999",
+				VideoID: "NewVid_9999",
+			},
+			{
+				ID:      "youtube-2",
+				Kind:    "video",
+				Title:   "Shifted Old Video Matched By VideoID",
+				URL:     "https://youtu.be/OldVid_1111",
+				VideoID: "OldVid_1111",
+			},
+			{
+				ID:    "youtube-3",
+				Kind:  "video",
+				Title: "Matched By URL",
+				URL:   "https://www.youtube.com/watch?v=UrlVid_2222",
+			},
+			{
+				ID:       "youtube-4",
+				Kind:     "video",
+				Title:    "Live Duration Must Not Be Overwritten",
+				URL:      "https://www.youtube.com/watch?v=LiveOk_3333",
+				VideoID:  "LiveOk_3333",
+				Duration: "1h 5m",
+			},
+			{
+				ID:    "youtube-4",
+				Kind:  "video",
+				Title: "Matched By ID When VideoID And URL Absent",
+			},
+		},
+	}
+
+	enabled := map[string]bool{
+		"episode": true,
+		"post":    true,
+		"video":   true,
+	}
+
+	report := MergeFallback(current, fallback, enabled)
+	if !report.Used() || report.MediaEnriched != 3 || len(report.MediaKindsRestored) != 0 {
+		t.Fatalf("unexpected fallback report: %+v", report)
+	}
+	if !strings.Contains(report.Summary(), "3 media items backfilled") {
+		t.Errorf("report.Summary() = %q, want 3 media items backfilled", report.Summary())
+	}
+
+	wantDurations := []string{"", "3h 10m", "42 min", "1h 5m", "18 min"}
+	for i, want := range wantDurations {
+		if current.Media[i].Duration != want {
+			t.Errorf("Media[%d] (%s) Duration = %q, want %q", i, current.Media[i].Title, current.Media[i].Duration, want)
+		}
 	}
 }

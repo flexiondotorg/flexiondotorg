@@ -811,12 +811,14 @@ site:
 				URL:         "https://www.youtube.com/watch?v=LiveID_1234",
 				VideoID:     "LiveID_1234",
 				MediaKind:   rss.MediaKindLivestream,
+				Duration:    "3h 10m",
 				PublishedAt: now.Add(-2 * 24 * time.Hour),
 				Summary:     "Live stream walkthrough.",
 			},
 			{
 				Title:       "Quickemu Deep Dive",
 				URL:         "https://youtu.be/VidID_56789",
+				Duration:    "40 min",
 				PublishedAt: now.Add(-4 * 24 * time.Hour),
 				Summary:     "Regular video walkthrough.",
 			},
@@ -835,12 +837,12 @@ site:
 	}
 
 	first := data.Media[0]
-	if first.Kind != "video" || first.VideoID != "LiveID_1234" || first.MediaKind != "Livestream" || first.Badge != "Livestream" || first.Accent != "red" || first.Icon != "youtube" || first.Category != "YouTube" {
+	if first.Kind != "video" || first.VideoID != "LiveID_1234" || first.MediaKind != "Livestream" || first.Badge != "Livestream" || first.Duration != "3h 10m" || first.Accent != "red" || first.Icon != "youtube" || first.Category != "YouTube" {
 		t.Errorf("unexpected livestream MediaCard: %+v", first)
 	}
 
 	second := data.Media[1]
-	if second.Kind != "video" || second.VideoID != "VidID_56789" || second.MediaKind != "Video" || second.Badge != "Video" || second.DateLabel != "20 Nov 2026" {
+	if second.Kind != "video" || second.VideoID != "VidID_56789" || second.MediaKind != "Video" || second.Badge != "Video" || second.Duration != "40 min" || second.DateLabel != "20 Nov 2026" {
 		t.Errorf("unexpected video MediaCard: %+v", second)
 	}
 }

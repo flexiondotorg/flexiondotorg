@@ -4,10 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"math"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
+	"sync"
 )
 
 const (
@@ -18,6 +22,19 @@ const (
 
 	minYouTubeVideoIDLen = 6
 	maxYouTubeVideoIDLen = 20
+
+	defaultYouTubeWatchBaseURL = "https://www.youtube.com"
+	youtubeConsentCookie       = "SOCS=CAESEwgDEgk0ODE3Nzk3MjQaAmVuIAEaBgiA_LyaBg"
+	youtubeWatchUserAgent      = "vitrine-site/1.0 (+https://wimpys.world)"
+	maxYouTubeWatchBodyBytes   = 4 << 20
+	maxYouTubeWatchConcurrency = 5
+)
+
+var (
+	reYouTubeMetaDuration    = regexp.MustCompile(`(?i)<meta\b[^>]*\bitemprop=["']duration["'][^>]*\bcontent=["'](P[^"']+)["']`)
+	reYouTubeMetaDurationAlt = regexp.MustCompile(`(?i)<meta\b[^>]*\bcontent=["'](P[^"']+)["'][^>]*\bitemprop=["']duration["']`)
+	reYouTubeLengthSeconds   = regexp.MustCompile(`"lengthSeconds"\s*:\s*"(\d+)"`)
+	reISO8601Duration        = regexp.MustCompile(`(?i)^P(?:(\d+)D)?T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)(?:\.\d+)?S)?$`)
 )
 
 // ValidYouTubeVideoID reports whether id matches ^[A-Za-z0-9_-]{6,20}$.
@@ -233,5 +250,161 @@ func mergeYouTubeItem(existing, incoming Item) Item {
 	if existing.VideoID == "" {
 		existing.VideoID = incoming.VideoID
 	}
+	if existing.Duration == "" {
+		existing.Duration = incoming.Duration
+	}
 	return existing
+}
+
+// EnrichYouTubeDurations concurrently fetches public YouTube watch pages for
+// items with a valid VideoID and empty Duration, populating Duration in place.
+// Per-video failures are non-fatal and returned so callers can log warnings
+// while keeping already-fetched feed items.
+//
+// watchBaseURL defaults to https://www.youtube.com when empty and may be
+// overridden in tests.
+func EnrichYouTubeDurations(ctx context.Context, client *http.Client, items []Item, watchBaseURL string) []error {
+	if len(items) == 0 {
+		return nil
+	}
+	if client == nil {
+		client = &http.Client{Timeout: defaultHTTPTimeout}
+	}
+
+	baseURL := strings.TrimRight(strings.TrimSpace(watchBaseURL), "/")
+	if baseURL == "" {
+		baseURL = defaultYouTubeWatchBaseURL
+	}
+	if err := validateHTTPURL(baseURL); err != nil {
+		return []error{fmt.Errorf("invalid youtube watch base url: %w", err)}
+	}
+
+	durations := make([]string, len(items))
+	fetchErrs := make([]error, len(items))
+	sem := make(chan struct{}, maxYouTubeWatchConcurrency)
+	var wg sync.WaitGroup
+
+	for i := range items {
+		if strings.TrimSpace(items[i].Duration) != "" {
+			continue
+		}
+		videoID := strings.TrimSpace(items[i].VideoID)
+		if !ValidYouTubeVideoID(videoID) {
+			videoID = ExtractYouTubeVideoID(items[i].URL)
+		}
+		if !ValidYouTubeVideoID(videoID) {
+			continue
+		}
+
+		wg.Add(1)
+		go func(idx int, id string) {
+			defer wg.Done()
+			select {
+			case sem <- struct{}{}:
+				defer func() { <-sem }()
+			case <-ctx.Done():
+				fetchErrs[idx] = fmt.Errorf("youtube watch %s: %w", id, ctx.Err())
+				return
+			}
+
+			dur, err := fetchYouTubeWatchDuration(ctx, client, baseURL, id)
+			if err != nil {
+				fetchErrs[idx] = err
+				return
+			}
+			durations[idx] = dur
+		}(i, videoID)
+	}
+	wg.Wait()
+
+	var errs []error
+	for i := range items {
+		if durations[i] != "" {
+			items[i].Duration = durations[i]
+		}
+		if fetchErrs[i] != nil {
+			errs = append(errs, fetchErrs[i])
+		}
+	}
+	return errs
+}
+
+func fetchYouTubeWatchDuration(ctx context.Context, client *http.Client, baseURL, videoID string) (string, error) {
+	watchURL := baseURL + "/watch?v=" + url.QueryEscape(videoID)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, watchURL, http.NoBody)
+	if err != nil {
+		return "", fmt.Errorf("create youtube watch request %s: %w", videoID, err)
+	}
+	req.Header.Set("User-Agent", youtubeWatchUserAgent)
+	req.Header.Set("Accept", "text/html")
+	req.Header.Set("Accept-Language", "en-US,en;q=0.9")
+	req.Header.Set("Cookie", youtubeConsentCookie)
+
+	// #nosec G704 -- watch URL uses a validated base URL and validated YouTube video ID.
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("fetch youtube watch %s: %w", videoID, err)
+	}
+	defer func() {
+		_ = resp.Body.Close()
+	}()
+
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("fetch youtube watch %s: unexpected status %d", videoID, resp.StatusCode)
+	}
+
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxYouTubeWatchBodyBytes))
+	if err != nil {
+		return "", fmt.Errorf("read youtube watch %s: %w", videoID, err)
+	}
+
+	dur := parseYouTubeWatchDuration(string(body))
+	if dur == "" {
+		return "", fmt.Errorf("parse youtube watch %s: duration not found", videoID)
+	}
+	return dur, nil
+}
+
+func parseYouTubeWatchDuration(htmlDoc string) string {
+	for _, re := range []*regexp.Regexp{reYouTubeMetaDuration, reYouTubeMetaDurationAlt} {
+		if m := re.FindStringSubmatch(htmlDoc); len(m) == 2 {
+			if secs, ok := parseISO8601DurationSeconds(m[1]); ok && secs > 0 {
+				return formatDurationSeconds(secs)
+			}
+		}
+	}
+	if m := reYouTubeLengthSeconds.FindStringSubmatch(htmlDoc); len(m) == 2 {
+		if secs, ok := parseNonNegInt(m[1]); ok && secs > 0 {
+			return formatDurationSeconds(secs)
+		}
+	}
+	return ""
+}
+
+func parseISO8601DurationSeconds(raw string) (int, bool) {
+	s := strings.TrimSpace(raw)
+	m := reISO8601Duration.FindStringSubmatch(s)
+	if len(m) != 5 {
+		return 0, false
+	}
+	if m[1] == "" && m[2] == "" && m[3] == "" && m[4] == "" {
+		return 0, false
+	}
+
+	multipliers := [4]int{86400, 3600, 60, 1}
+	total := 0
+	for i := range 4 {
+		if m[i+1] == "" {
+			continue
+		}
+		v, ok := parseNonNegInt(m[i+1])
+		if !ok {
+			return 0, false
+		}
+		if v > (math.MaxInt-total)/multipliers[i] {
+			return 0, false
+		}
+		total += v * multipliers[i]
+	}
+	return total, true
 }

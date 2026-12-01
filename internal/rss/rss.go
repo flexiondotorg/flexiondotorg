@@ -381,6 +381,13 @@ func formatDuration(raw string) string {
 	if !ok || totalSeconds <= 0 {
 		return ""
 	}
+	return formatDurationSeconds(totalSeconds)
+}
+
+func formatDurationSeconds(totalSeconds int) string {
+	if totalSeconds <= 0 {
+		return ""
+	}
 
 	totalMinutes := max(1, (totalSeconds+30)/60)
 	if totalMinutes < 60 {

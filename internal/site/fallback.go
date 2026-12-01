@@ -27,6 +27,7 @@ type FallbackReport struct {
 	StatsRestored      bool
 	LinksRestored      int
 	MediaKindsRestored []string
+	MediaEnriched      int
 	BlogRestored       int
 }
 
@@ -38,6 +39,7 @@ func (r FallbackReport) Used() bool {
 		r.StatsRestored ||
 		r.LinksRestored > 0 ||
 		len(r.MediaKindsRestored) > 0 ||
+		r.MediaEnriched > 0 ||
 		r.BlogRestored > 0
 }
 
@@ -61,6 +63,9 @@ func (r FallbackReport) Summary() string {
 	}
 	if len(r.MediaKindsRestored) > 0 {
 		parts = append(parts, "media restored ("+strings.Join(r.MediaKindsRestored, ", ")+")")
+	}
+	if r.MediaEnriched > 0 {
+		parts = append(parts, fmt.Sprintf("%d media items backfilled", r.MediaEnriched))
 	}
 	if r.BlogRestored > 0 {
 		parts = append(parts, fmt.Sprintf("%d blog posts restored", r.BlogRestored))
@@ -402,6 +407,10 @@ func mergeMedia(current, fallback *SiteData, enabledKinds map[string]bool, repor
 		haveKind[item.Kind] = true
 	}
 
+	if haveKind["video"] && (enabledKinds == nil || enabledKinds["video"]) {
+		backfillVideoDurations(current, fallback, report)
+	}
+
 	restoredKinds := make(map[string]bool)
 	for _, prev := range fallback.Media {
 		if prev.Kind == "" || prev.Kind == "post" || haveKind[prev.Kind] {
@@ -424,6 +433,83 @@ func mergeMedia(current, fallback *SiteData, enabledKinds map[string]bool, repor
 			report.MediaKindsRestored = append(report.MediaKindsRestored, prev.Kind)
 		}
 	}
+}
+
+func backfillVideoDurations(current, fallback *SiteData, report *FallbackReport) {
+	byVideoID := make(map[string]MediaCard)
+	byURL := make(map[string]MediaCard)
+	byID := make(map[string]MediaCard)
+
+	for _, prev := range fallback.Media {
+		if prev.Kind != "video" || strings.TrimSpace(prev.Duration) == "" {
+			continue
+		}
+		prev.Duration = strings.TrimSpace(prev.Duration)
+		prevVideoID := resolveMediaVideoID(prev)
+		prev.VideoID = prevVideoID
+		if prevVideoID != "" {
+			byVideoID[prevVideoID] = prev
+		}
+		if u := strings.TrimSpace(prev.URL); u != "" {
+			byURL[u] = prev
+		}
+		if id := strings.TrimSpace(prev.ID); id != "" {
+			byID[id] = prev
+		}
+	}
+	if len(byVideoID) == 0 && len(byURL) == 0 && len(byID) == 0 {
+		return
+	}
+
+	for i := range current.Media {
+		cur := &current.Media[i]
+		if cur.Kind != "video" || strings.TrimSpace(cur.Duration) != "" {
+			continue
+		}
+		if dur := lookupFallbackVideoDuration(*cur, byVideoID, byURL, byID); dur != "" {
+			cur.Duration = dur
+			report.MediaEnriched++
+		}
+	}
+}
+
+func resolveMediaVideoID(card MediaCard) string {
+	id := strings.TrimSpace(card.VideoID)
+	if rss.ValidYouTubeVideoID(id) {
+		return id
+	}
+	return rss.ExtractYouTubeVideoID(card.URL)
+}
+
+func lookupFallbackVideoDuration(
+	cur MediaCard,
+	byVideoID, byURL, byID map[string]MediaCard,
+) string {
+	curVideoID := resolveMediaVideoID(cur)
+	if curVideoID != "" {
+		if prev, ok := byVideoID[curVideoID]; ok {
+			return prev.Duration
+		}
+	}
+	curURL := strings.TrimSpace(cur.URL)
+	if curURL != "" {
+		if prev, ok := byURL[curURL]; ok {
+			if curVideoID == "" || prev.VideoID == "" || curVideoID == prev.VideoID {
+				return prev.Duration
+			}
+		}
+	}
+	if curID := strings.TrimSpace(cur.ID); curID != "" {
+		if prev, ok := byID[curID]; ok {
+			prevURL := strings.TrimSpace(prev.URL)
+			videoMatch := curVideoID == "" || prev.VideoID == "" || curVideoID == prev.VideoID
+			urlMatch := curURL == "" || prevURL == "" || curURL == prevURL
+			if videoMatch && urlMatch {
+				return prev.Duration
+			}
+		}
+	}
+	return ""
 }
 
 func mergeBlog(current, fallback *SiteData, enabledKinds map[string]bool, report *FallbackReport) {

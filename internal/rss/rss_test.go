@@ -674,3 +674,125 @@ func TestFetchYouTubeFallbackWhenPlaylistFails(t *testing.T) {
 		t.Fatal("expected error when both playlists and channel_id fallback fail")
 	}
 }
+
+func TestParseYouTubeWatchDuration(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name string
+		html string
+		want string
+	}{
+		{
+			name: "meta itemprop before content minutes",
+			html: `<html><head><meta itemprop="duration" content="PT190M0S"></head></html>`,
+			want: "3h 10m",
+		},
+		{
+			name: "meta itemprop before content hours minutes seconds",
+			html: `<html><head><meta itemprop="duration" content="PT1H29M45S"></head></html>`,
+			want: "1h 30m",
+		},
+		{
+			name: "meta content before itemprop",
+			html: `<html><head><meta content='PT40M12S' itemprop='duration'></head></html>`,
+			want: "40 min",
+		},
+		{
+			name: "meta short video rounds to 1 min",
+			html: `<html><head><meta itemprop="duration" content="PT18S"></head></html>`,
+			want: "1 min",
+		},
+		{
+			name: "meta days hours minutes",
+			html: `<html><head><meta itemprop="duration" content="P1DT1H5M0S"></head></html>`,
+			want: "25h 5m",
+		},
+		{
+			name: "lengthSeconds fallback when meta absent",
+			html: `<script>var ytInitialPlayerResponse = {"videoDetails":{"videoId":"abc12345","lengthSeconds":"2517"}};</script>`,
+			want: "42 min",
+		},
+		{
+			name: "lengthSeconds fallback when meta is zero",
+			html: `<meta itemprop="duration" content="PT0M0S"><script>{"lengthSeconds":"5400"}</script>`,
+			want: "1h 30m",
+		},
+		{
+			name: "zero duration live stream returns empty",
+			html: `<meta itemprop="duration" content="PT0M0S"><script>{"lengthSeconds":"0"}</script>`,
+			want: "",
+		},
+		{
+			name: "empty PT token returns empty",
+			html: `<meta itemprop="duration" content="PT">`,
+			want: "",
+		},
+		{
+			name: "no duration markers",
+			html: `<html><body>No duration here</body></html>`,
+			want: "",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := parseYouTubeWatchDuration(tc.html); got != tc.want {
+				t.Errorf("parseYouTubeWatchDuration() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestEnrichYouTubeDurations(t *testing.T) {
+	t.Parallel()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/watch" {
+			http.NotFound(w, r)
+			return
+		}
+		if gotCookie := r.Header.Get("Cookie"); !strings.Contains(gotCookie, "SOCS=") {
+			http.Error(w, "missing consent cookie", http.StatusForbidden)
+			return
+		}
+		switch r.URL.Query().Get("v") {
+		case "vid0001":
+			_, _ = w.Write([]byte(`<html><head><meta itemprop="duration" content="PT40M10S"></head></html>`))
+		case "live001":
+			_, _ = w.Write([]byte(`<script>{"videoDetails":{"lengthSeconds":"11410"}}</script>`))
+		case "urlonly1":
+			_, _ = w.Write([]byte(`<html><head><meta content="PT1H30M0S" itemprop="duration"></head></html>`))
+		case "nodur01":
+			_, _ = w.Write([]byte(`<html><body>Upcoming stream</body></html>`))
+		case "err5001":
+			http.Error(w, "upstream error", http.StatusBadGateway)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	items := []Item{
+		{VideoID: "vid0001", Title: "Video One"},
+		{VideoID: "live001", Title: "Livestream One"},
+		{URL: "https://youtu.be/urlonly1", Title: "URL Fallback"},
+		{VideoID: "preset1", Title: "Already Has Duration", Duration: "12 min"},
+		{VideoID: "nodur01", Title: "No Duration"},
+		{VideoID: "err5001", Title: "Upstream Failure"},
+		{VideoID: "bad", Title: "Invalid ID Skipped"},
+	}
+
+	errs := EnrichYouTubeDurations(context.Background(), srv.Client(), items, srv.URL)
+	if len(errs) != 2 {
+		t.Fatalf("len(errs) = %d, want 2 (nodur01 + err5001); errs = %v", len(errs), errs)
+	}
+
+	wantDurations := []string{"40 min", "3h 10m", "1h 30m", "12 min", "", "", ""}
+	for i, want := range wantDurations {
+		if items[i].Duration != want {
+			t.Errorf("items[%d] (%s) Duration = %q, want %q", i, items[i].Title, items[i].Duration, want)
+		}
+	}
+}
