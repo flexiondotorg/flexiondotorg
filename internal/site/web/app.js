@@ -371,6 +371,7 @@ const els = {
   flipFront: document.getElementById('flip-face-front'),
   flipBack: document.getElementById('flip-face-back'),
   themeButtons: Array.from(document.querySelectorAll('.theme-opt[data-theme-mode]')),
+  sfxToggle: document.getElementById('sfx-toggle'),
 };
 
 let svgMountSeq = 0;
@@ -392,7 +393,9 @@ const state = {
   modalOpen: false,
   modalPhase: 'closed', // 'closed' | 'flippingIn' | 'open' | 'flippingOut'
   modalAnimRaf: 0,
+  suppressHoverSfxUntil: 0,
   mediaCleanup: null,
+  podcastAudioPlaying: false,
   activeCard: null,
   lastFocusedEl: null,
   openedByKeyboard: false,
@@ -432,6 +435,7 @@ const state = {
   pointer: { x: 0, y: 0, active: false },
   hoveredDeckKey: null,
   hoveredCardId: null,
+  hoveredTileIdx: -1,
   focusedCardId: null,
   layout: {
     originY: 96,
@@ -688,6 +692,452 @@ function applyThemeMode(mode, shouldAnnounce) {
     announce(`Switched to ${label}.`);
   }
 }
+
+// ---------------------------------------------------------------------------
+// Subtle Web Audio tabletop SFX engine (tiles & cards, lazy gesture unlock)
+// ---------------------------------------------------------------------------
+
+const SFX_STORAGE_KEY = 'wimpys-world-sfx';
+const SFX_BASE_MASTER_GAIN = 0.22;
+const SFX_MAX_VOICES = 6;
+const SFX_TILE_HOVER_COOLDOWN_MS = 60;
+const SFX_CARD_HOVER_COOLDOWN_MS = 90;
+const SFX_CARD_UNHOVER_COOLDOWN_MS = 75;
+const SFX_CARD_UNHOVER_DEBOUNCE_MS = 110;
+const SFX_CARD_DEAL_COOLDOWN_MS = 45;
+const SFX_CARD_STACK_COOLDOWN_MS = 50;
+const SFX_TILE_DEAL_COOLDOWN_MS = 42;
+const SFX_TILE_STACK_COOLDOWN_MS = 55;
+
+const SFX_POOLS = {
+  tileDeal: ['tile-deal-1', 'tile-deal-2', 'tile-deal-3', 'tile-deal-4', 'tile-deal-5', 'tile-deal-6'],
+  tileHover: ['tile-hover-1', 'tile-hover-2'],
+  cardDeal: ['card-deal-1', 'card-deal-2', 'card-deal-3', 'card-deal-4', 'card-deal-5'],
+  cardHover: ['card-hover-1'],
+};
+
+const SFX_ALL_CLIPS = [
+  ...SFX_POOLS.tileDeal,
+  ...SFX_POOLS.tileHover,
+  ...SFX_POOLS.cardDeal,
+  ...SFX_POOLS.cardHover,
+  'card-flip-open',
+  'card-flip-close',
+  'card-spin',
+];
+
+const tabletopSfx = (() => {
+  let enabled = true;
+  try {
+    if (window.localStorage.getItem(SFX_STORAGE_KEY) === 'off') {
+      enabled = false;
+    }
+  } catch (_) {
+    // Ignore storage access errors in privacy-restricted contexts.
+  }
+
+  let unlocked = false;
+  let audioCtx = null;
+  let masterGain = null;
+  let ext = '';
+  let preloadPromise = null;
+  let lastTileHoverAt = -Infinity;
+  let lastCardHoverAt = -Infinity;
+  let lastCardUnhoverAt = -Infinity;
+  let lastCardDealAt = -Infinity;
+  let lastCardStackAt = -Infinity;
+  let lastTileDealAt = -Infinity;
+  let lastTileStackAt = -Infinity;
+  let pendingCardUnhoverTimer = null;
+  let playCount = 0;
+
+  const buffers = new Map();
+  const activeVoices = new Set();
+  const lastPoolIdx = new Map();
+
+  function detectExt() {
+    if (ext) {
+      return ext;
+    }
+    try {
+      const probe = new Audio();
+      if (typeof probe.canPlayType === 'function' && probe.canPlayType('audio/ogg; codecs="opus"') !== '') {
+        ext = 'ogg';
+        return ext;
+      }
+    } catch (_) {
+      // Fall back to MP3 when HTMLAudioElement probing is unavailable.
+    }
+    ext = 'mp3';
+    return ext;
+  }
+
+  function isMediaSpeaking() {
+    if (state.podcastAudioPlaying) {
+      return true;
+    }
+    try {
+      if (window.speechSynthesis && window.speechSynthesis.speaking) {
+        return true;
+      }
+    } catch (_) {
+      // Ignore speechSynthesis access errors.
+    }
+    return false;
+  }
+
+  function ensureContext() {
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (typeof Ctx !== 'function') {
+        return null;
+      }
+      try {
+        audioCtx = new Ctx();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = SFX_BASE_MASTER_GAIN;
+        masterGain.connect(audioCtx.destination);
+      } catch (_) {
+        audioCtx = null;
+        masterGain = null;
+        return null;
+      }
+    }
+    if (audioCtx.state === 'suspended' && typeof audioCtx.resume === 'function') {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function preload() {
+    if (preloadPromise) {
+      return preloadPromise;
+    }
+    const ctx = ensureContext();
+    if (!ctx) {
+      return Promise.resolve();
+    }
+    const format = detectExt();
+    preloadPromise = Promise.allSettled(
+      SFX_ALL_CLIPS.map(async (name) => {
+        try {
+          const resp = await fetch(`/sfx/${name}.${format}`, { credentials: 'same-origin' });
+          if (!resp.ok) {
+            return;
+          }
+          const raw = await resp.arrayBuffer();
+          const decoded = await ctx.decodeAudioData(raw.slice(0));
+          if (decoded) {
+            buffers.set(name, decoded);
+          }
+        } catch (_) {
+          // Non-fatal on offline, aborted, or unsupported decode paths.
+        }
+      })
+    );
+    return preloadPromise;
+  }
+
+  function unlock() {
+    unlocked = true;
+    if (!enabled) {
+      return;
+    }
+    ensureContext();
+    preload();
+  }
+
+  function pickNonRepeating(poolName) {
+    const pool = SFX_POOLS[poolName];
+    if (!pool || pool.length === 0) {
+      return '';
+    }
+    if (pool.length === 1) {
+      return pool[0];
+    }
+    const prev = lastPoolIdx.has(poolName) ? lastPoolIdx.get(poolName) : -1;
+    let idx = Math.floor(Math.random() * pool.length);
+    if (idx === prev) {
+      idx = (idx + 1 + Math.floor(Math.random() * (pool.length - 1))) % pool.length;
+    }
+    lastPoolIdx.set(poolName, idx);
+    return pool[idx];
+  }
+
+  function playClip(name, opts) {
+    if (!enabled || !unlocked || !name || isMediaSpeaking()) {
+      return false;
+    }
+    const ctx = ensureContext();
+    if (!ctx || !masterGain) {
+      return false;
+    }
+    const buffer = buffers.get(name);
+    if (!buffer || activeVoices.size >= SFX_MAX_VOICES) {
+      return false;
+    }
+
+    const options = opts || {};
+    const targetGain = Number.isFinite(options.gain) ? options.gain : SFX_BASE_MASTER_GAIN;
+    const rate = Number.isFinite(options.rate) ? Math.max(0.5, Math.min(2.0, options.rate)) : 1.0;
+
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.playbackRate.value = rate;
+
+      const voiceGain = ctx.createGain();
+      voiceGain.gain.value = Math.max(0, Math.min(1.5, targetGain / SFX_BASE_MASTER_GAIN));
+
+      if (typeof ctx.createStereoPanner === 'function') {
+        const panner = ctx.createStereoPanner();
+        const vw = Math.max(1, state.layout.viewportW || window.innerWidth || 1);
+        const rawPan = Number.isFinite(options.x) ? ((options.x / vw) * 2 - 1) * 0.35 : 0;
+        panner.pan.value = Math.max(-0.35, Math.min(0.35, rawPan));
+        src.connect(voiceGain);
+        voiceGain.connect(panner);
+        panner.connect(masterGain);
+      } else {
+        src.connect(voiceGain);
+        voiceGain.connect(masterGain);
+      }
+
+      activeVoices.add(src);
+      src.onended = () => {
+        activeVoices.delete(src);
+      };
+      src.start(0);
+      playCount += 1;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function jitterRate(base, spread) {
+    return base * (1 + (Math.random() * 2 - 1) * spread);
+  }
+
+  function playTileDeal(x) {
+    if (!enabled || !unlocked || isReducedMotion() || isMediaSpeaking()) {
+      return;
+    }
+    const now = performance.now();
+    if (now - lastTileDealAt < SFX_TILE_DEAL_COOLDOWN_MS) {
+      return;
+    }
+    const clip = pickNonRepeating('tileDeal');
+    if (playClip(clip, { gain: 0.16, rate: jitterRate(1.0, 0.06), x })) {
+      lastTileDealAt = now;
+    }
+  }
+
+  function playTileStack(x) {
+    if (!enabled || !unlocked || isReducedMotion() || isMediaSpeaking()) {
+      return;
+    }
+    const now = performance.now();
+    if (now - lastTileStackAt < SFX_TILE_STACK_COOLDOWN_MS) {
+      return;
+    }
+    const clip = pickNonRepeating('tileDeal');
+    if (playClip(clip, { gain: 0.14, rate: jitterRate(1.0, 0.06), x })) {
+      lastTileStackAt = now;
+    }
+  }
+
+  function playTileHover(x) {
+    if (!enabled || !unlocked || isMediaSpeaking()) {
+      return;
+    }
+    const now = performance.now();
+    if (now - lastTileHoverAt < SFX_TILE_HOVER_COOLDOWN_MS) {
+      return;
+    }
+    const clip = pickNonRepeating('tileHover');
+    if (playClip(clip, { gain: 0.14, rate: jitterRate(1.0, 0.06), x })) {
+      lastTileHoverAt = now;
+    }
+  }
+
+  function playCardDeal(x) {
+    if (!enabled || !unlocked || isReducedMotion() || isMediaSpeaking()) {
+      return;
+    }
+    const now = performance.now();
+    if (now - lastCardDealAt < SFX_CARD_DEAL_COOLDOWN_MS) {
+      return;
+    }
+    const clip = pickNonRepeating('cardDeal');
+    if (playClip(clip, { gain: 0.18, rate: jitterRate(1.0, 0.05), x })) {
+      lastCardDealAt = now;
+    }
+  }
+
+  function playCardStack(x) {
+    if (!enabled || !unlocked || isReducedMotion() || isMediaSpeaking()) {
+      return;
+    }
+    const now = performance.now();
+    if (now - lastCardStackAt < SFX_CARD_STACK_COOLDOWN_MS) {
+      return;
+    }
+    const clip = pickNonRepeating('cardDeal');
+    if (playClip(clip, { gain: 0.15, rate: jitterRate(1.0, 0.05), x })) {
+      lastCardStackAt = now;
+    }
+  }
+
+  function cancelPendingCardUnhover() {
+    if (pendingCardUnhoverTimer !== null) {
+      window.clearTimeout(pendingCardUnhoverTimer);
+      pendingCardUnhoverTimer = null;
+    }
+  }
+
+  function playCardHover(x) {
+    cancelPendingCardUnhover();
+    if (!enabled || !unlocked || isMediaSpeaking()) {
+      return;
+    }
+    const now = performance.now();
+    if (now - lastCardHoverAt < SFX_CARD_HOVER_COOLDOWN_MS) {
+      return;
+    }
+    const clip = pickNonRepeating('cardHover');
+    if (playClip(clip, { gain: 0.11, rate: jitterRate(1.0, 0.05), x })) {
+      lastCardHoverAt = now;
+    }
+  }
+
+  function playCardUnhover(x) {
+    if (!enabled || !unlocked || isMediaSpeaking()) {
+      return;
+    }
+    const now = performance.now();
+    if (now - lastCardUnhoverAt < SFX_CARD_UNHOVER_COOLDOWN_MS) {
+      return;
+    }
+    const clip = pickNonRepeating('cardHover');
+    if (playClip(clip, { gain: 0.07, rate: jitterRate(0.86, 0.03), x })) {
+      lastCardUnhoverAt = now;
+    }
+  }
+
+  function scheduleCardUnhover(x, shouldPlayFn) {
+    cancelPendingCardUnhover();
+    if (!enabled || !unlocked || isMediaSpeaking()) {
+      return;
+    }
+    pendingCardUnhoverTimer = window.setTimeout(() => {
+      pendingCardUnhoverTimer = null;
+      if (typeof shouldPlayFn === 'function' && !shouldPlayFn()) {
+        return;
+      }
+      playCardUnhover(x);
+    }, SFX_CARD_UNHOVER_DEBOUNCE_MS);
+  }
+
+  function playCardFlipOpen(x) {
+    cancelPendingCardUnhover();
+    playClip('card-flip-open', { gain: 0.22, rate: jitterRate(1.0, 0.05), x });
+  }
+
+  function playCardFlipClose(x) {
+    playClip('card-flip-close', { gain: 0.18, rate: jitterRate(1.0, 0.05), x });
+  }
+
+  function playCardSpin(x) {
+    cancelPendingCardUnhover();
+    playClip('card-spin', { gain: 0.22, rate: jitterRate(1.0, 0.05), x });
+  }
+
+  function syncToggleUI() {
+    document.documentElement.dataset.sfx = enabled ? 'on' : 'off';
+    const btn = els.sfxToggle;
+    if (!btn) {
+      return;
+    }
+    const label = enabled ? 'Mute tabletop sounds' : 'Enable tabletop sounds';
+    btn.setAttribute('aria-pressed', String(enabled));
+    btn.setAttribute('aria-label', label);
+    btn.setAttribute('title', label);
+    const onIcon = btn.querySelector('.sfx-icon--on');
+    const offIcon = btn.querySelector('.sfx-icon--off');
+    if (onIcon) {
+      onIcon.hidden = !enabled;
+    }
+    if (offIcon) {
+      offIcon.hidden = enabled;
+    }
+  }
+
+  function toggle() {
+    cancelPendingCardUnhover();
+    enabled = !enabled;
+    try {
+      window.localStorage.setItem(SFX_STORAGE_KEY, enabled ? 'on' : 'off');
+    } catch (_) {
+      // Ignore storage quota or privacy-mode errors.
+    }
+    if (enabled) {
+      unlock();
+    }
+    syncToggleUI();
+    announce(enabled ? 'Tabletop sounds enabled.' : 'Tabletop sounds muted.');
+  }
+
+  function bindUnlockGestures() {
+    const onFirstGesture = (ev) => {
+      const target = ev && ev.target instanceof Element ? ev.target : null;
+      if (target && els.sfxToggle && els.sfxToggle.contains(target)) {
+        return;
+      }
+      unlock();
+      window.removeEventListener('pointerdown', onFirstGesture, true);
+      window.removeEventListener('keydown', onFirstGesture, true);
+      window.removeEventListener('click', onFirstGesture, true);
+    };
+    window.addEventListener('pointerdown', onFirstGesture, { capture: true, passive: true });
+    window.addEventListener('keydown', onFirstGesture, { capture: true, passive: true });
+    window.addEventListener('click', onFirstGesture, { capture: true, passive: true });
+  }
+
+  function getState() {
+    return {
+      enabled,
+      unlocked,
+      ext: detectExt(),
+      ctxState: audioCtx ? audioCtx.state : 'uncreated',
+      decodedCount: buffers.size,
+      totalClips: SFX_ALL_CLIPS.length,
+      activeVoices: activeVoices.size,
+      playCount,
+    };
+  }
+
+  return {
+    unlock,
+    toggle,
+    syncToggleUI,
+    bindUnlockGestures,
+    playTileDeal,
+    playTileStack,
+    playTileHover,
+    playCardDeal,
+    playCardStack,
+    playCardHover,
+    playCardUnhover,
+    scheduleCardUnhover,
+    cancelPendingCardUnhover,
+    playCardFlipOpen,
+    playCardFlipClose,
+    playCardSpin,
+    getState,
+  };
+})();
+
+window.__sfxDebug = () => tabletopSfx.getState();
 
 // ---------------------------------------------------------------------------
 // Canvas & SVG helpers (high-DPI 2x textures with crisp typography & logos)
@@ -3329,6 +3779,7 @@ function recallScrabbleTiles() {
   const reduced = isReducedMotion();
   const hadTiles = state.scrabbleTiles.length > 0;
   const aboutDeck = findDeckRecord('about');
+  state.hoveredTileIdx = -1;
   if (reduced) {
     for (const tile of state.scrabbleTiles) {
       destroyScrabbleTile(tile);
@@ -3419,6 +3870,7 @@ function dealScrabbleAbout() {
   }
   state.scrabbleTiles = [];
   state.hoveredCardId = null;
+  state.hoveredTileIdx = -1;
   state.focusedCardId = null;
 
   const p = palette();
@@ -3591,11 +4043,43 @@ function dealScrabbleAbout() {
   bioBtn.style.height = `${Math.round(effH)}px`;
 
   bioBtn.addEventListener('pointerenter', () => {
+    const changed = state.hoveredCardId !== bioCardId;
     state.hoveredCardId = bioCardId;
+    if (
+      changed
+      && bioRec.dealt
+      && !bioRec.pickedUp
+      && !bioRec.recalling
+      && !state.modalOpen
+      && state.modalPhase === 'closed'
+      && performance.now() >= state.suppressHoverSfxUntil
+    ) {
+      tabletopSfx.playCardHover(bioRec.homeX);
+    }
   });
-  bioBtn.addEventListener('pointerleave', () => {
-    if (state.hoveredCardId === bioCardId) {
+  bioBtn.addEventListener('pointerleave', (ev) => {
+    const wasHovered = state.hoveredCardId === bioCardId;
+    if (wasHovered) {
       state.hoveredCardId = null;
+    }
+    if (
+      wasHovered
+      && !state.modalOpen
+      && state.modalPhase === 'closed'
+      && performance.now() >= state.suppressHoverSfxUntil
+      && bioRec.dealt
+      && !bioRec.pickedUp
+      && !bioRec.recalling
+      && !bioRec.flipActive
+      && !(ev.relatedTarget && ev.relatedTarget.closest && ev.relatedTarget.closest('.a11y-card-btn'))
+    ) {
+      tabletopSfx.scheduleCardUnhover(
+        bioRec.x,
+        () => !state.modalOpen
+          && state.modalPhase === 'closed'
+          && !state.hoveredCardId
+          && performance.now() >= state.suppressHoverSfxUntil
+      );
     }
   });
   bioBtn.addEventListener('focus', () => {
@@ -3670,6 +4154,7 @@ function dealScrabbleAbout() {
       dealDelay: reduced ? 0 : idx * SCRABBLE_DEAL_STAGGER_SEC,
       launched: reduced,
       dealt: reduced,
+      landSfxPlayed: reduced,
       sparkled: reduced,
 
       phaseY: idx * 0.42 + slot.row * 1.15,
@@ -3688,6 +4173,7 @@ function dealScrabbleAbout() {
 }
 
 function recallCurrentCards() {
+  tabletopSfx.cancelPendingCardUnhover();
   const reduced = isReducedMotion();
   if (els.a11yCards) {
     els.a11yCards.textContent = '';
@@ -3852,6 +4338,7 @@ function dealDeck(deckKey) {
   }
   state.scrabbleTiles = [];
   state.hoveredCardId = null;
+  state.hoveredTileIdx = -1;
   state.focusedCardId = null;
 
   const items = deckItems(deckKey);
@@ -4041,11 +4528,43 @@ function dealDeck(deckKey) {
     btn.style.height = `${Math.round(effH)}px`;
 
     btn.addEventListener('pointerenter', () => {
+      const changed = state.hoveredCardId !== cardId;
       state.hoveredCardId = cardId;
+      if (
+        changed
+        && rec.dealt
+        && !rec.pickedUp
+        && !rec.recalling
+        && !state.modalOpen
+        && state.modalPhase === 'closed'
+        && performance.now() >= state.suppressHoverSfxUntil
+      ) {
+        tabletopSfx.playCardHover(rec.homeX);
+      }
     });
-    btn.addEventListener('pointerleave', () => {
-      if (state.hoveredCardId === cardId) {
+    btn.addEventListener('pointerleave', (ev) => {
+      const wasHovered = state.hoveredCardId === cardId;
+      if (wasHovered) {
         state.hoveredCardId = null;
+      }
+      if (
+        wasHovered
+        && !state.modalOpen
+        && state.modalPhase === 'closed'
+        && performance.now() >= state.suppressHoverSfxUntil
+        && rec.dealt
+        && !rec.pickedUp
+        && !rec.recalling
+        && !rec.flipActive
+        && !(ev.relatedTarget && ev.relatedTarget.closest && ev.relatedTarget.closest('.a11y-card-btn'))
+      ) {
+        tabletopSfx.scheduleCardUnhover(
+          rec.x,
+          () => !state.modalOpen
+            && state.modalPhase === 'closed'
+            && !state.hoveredCardId
+            && performance.now() >= state.suppressHoverSfxUntil
+        );
       }
     });
     btn.addEventListener('focus', () => {
@@ -5274,6 +5793,7 @@ function relayoutScene() {
         tile.vRot = 0;
         tile.scale = tileScale;
         tile.dealt = true;
+        tile.landSfxPlayed = true;
         tile.container.position.set(tile.x, tile.y);
         tile.container.rotation = tile.rot;
         tile.container.scale.set(tileScale);
@@ -5416,6 +5936,7 @@ function onTick(ticker) {
         homeDeck.catchBump = 1;
         spawnDeckArrivalSparkles(homeDeck.homeX, homeDeck.homeY - homeDeck.visualLift, rec.accent);
       }
+      tabletopSfx.playCardStack(targetX);
       destroyCardRecord(rec);
       state.recallingCards.splice(i, 1);
     }
@@ -5458,6 +5979,7 @@ function onTick(ticker) {
           spawnDeckArrivalSparkles(aboutDeck.homeX, aboutDeck.homeY - aboutDeck.visualLift, p.peach);
         }
       }
+      tabletopSfx.playTileStack(targetX);
       destroyScrabbleTile(tile);
       state.recallingScrabbleTiles.splice(i, 1);
     }
@@ -5560,6 +6082,7 @@ function onTick(ticker) {
       rec.container.rotation = rec.rot;
       rec.container.scale.set(rec.scaleX, rec.scaleY);
       rec.container.visible = true;
+      tabletopSfx.playCardDeal(rec.homeX);
     }
 
     // In-place 360-degree lift, flip, and return animation for clicked Links cards
@@ -5740,6 +6263,7 @@ function onTick(ticker) {
     const pointerX = state.pointer.x;
     const pointerY = state.pointer.y + window.scrollY;
     const pointerOnStage = state.pointer.active && !state.modalOpen && !state.hoveredDeckKey;
+    let nextHoveredTileIdx = -1;
 
     for (let i = 0; i < state.scrabbleTiles.length; i += 1) {
       const tile = state.scrabbleTiles[i];
@@ -5790,6 +6314,9 @@ function onTick(ticker) {
         && tile.dealt
         && Math.abs(pointerX - tile.homeX) <= hitHalf
         && Math.abs(pointerY - tile.homeY) <= hitHalf;
+      if (isHovered && nextHoveredTileIdx === -1) {
+        nextHoveredTileIdx = i;
+      }
 
       const hoverNx = isHovered
         ? Math.max(-1, Math.min(1, (pointerX - tile.homeX) / hitHalf))
@@ -5812,6 +6339,11 @@ function onTick(ticker) {
       tile.vy += ((targetY - tile.y) * posK - tile.vy * posDamp) * dt;
       tile.x += tile.vx * dt;
       tile.y += tile.vy * dt;
+
+      if (!tile.landSfxPlayed && Math.hypot(targetX - tile.x, targetY - tile.y) < 32) {
+        tile.landSfxPlayed = true;
+        tabletopSfx.playTileDeal(tile.homeX);
+      }
 
       tile.vRot += ((targetRot - tile.rot) * rotK - tile.vRot * rotDamp) * dt;
       tile.rot += tile.vRot * dt;
@@ -5841,6 +6373,20 @@ function onTick(ticker) {
       tile.shadowSprite.x += (targetShX - tile.shadowSprite.x) * shadowLerp;
       tile.shadowSprite.y += (targetShY - tile.shadowSprite.y) * shadowLerp;
     }
+
+    if (nextHoveredTileIdx !== state.hoveredTileIdx) {
+      state.hoveredTileIdx = nextHoveredTileIdx;
+      if (
+        nextHoveredTileIdx >= 0
+        && !state.modalOpen
+        && state.modalPhase === 'closed'
+        && performance.now() >= state.suppressHoverSfxUntil
+      ) {
+        tabletopSfx.playTileHover(state.scrabbleTiles[nextHoveredTileIdx].homeX);
+      }
+    }
+  } else {
+    state.hoveredTileIdx = -1;
   }
 }
 
@@ -5949,6 +6495,7 @@ function mountArtworkDOM(container, item) {
 }
 
 function stopActiveMediaPlayer() {
+  state.podcastAudioPlaying = false;
   if (typeof state.mediaCleanup === 'function') {
     const fn = state.mediaCleanup;
     state.mediaCleanup = null;
@@ -6255,6 +6802,7 @@ function buildPodcastAudioPlayer(audioURL, eyebrowText, durationHint) {
 
   audio.addEventListener('playing', () => {
     if (!disposed) {
+      state.podcastAudioPlaying = true;
       setStatus('');
       syncPlayButton(true);
     }
@@ -6268,12 +6816,14 @@ function buildPodcastAudioPlayer(audioURL, eyebrowText, durationHint) {
 
   audio.addEventListener('pause', () => {
     if (!disposed) {
+      state.podcastAudioPlaying = false;
       syncPlayButton(false);
     }
   });
 
   audio.addEventListener('ended', () => {
     if (!disposed) {
+      state.podcastAudioPlaying = false;
       syncPlayButton(false);
       seek.value = '0';
       setRangeProgress(seek, 0);
@@ -6284,6 +6834,7 @@ function buildPodcastAudioPlayer(audioURL, eyebrowText, durationHint) {
 
   audio.addEventListener('error', () => {
     if (!disposed && hasAttemptedPlay) {
+      state.podcastAudioPlaying = false;
       syncPlayButton(false);
       setStatus('Audio stream unavailable.');
     }
@@ -6291,6 +6842,7 @@ function buildPodcastAudioPlayer(audioURL, eyebrowText, durationHint) {
 
   state.mediaCleanup = () => {
     disposed = true;
+    state.podcastAudioPlaying = false;
     audio.pause();
     audio.removeAttribute('src');
     audio.load();
@@ -7512,6 +8064,7 @@ function formatFlightTransform(dx, dy, rz, sx, sy, rx, ry) {
 }
 
 function finishModalClose(restoreFocus) {
+  tabletopSfx.cancelPendingCardUnhover();
   stopActiveMediaPlayer();
   if (state.modalAnimRaf) {
     window.cancelAnimationFrame(state.modalAnimRaf);
@@ -7524,6 +8077,7 @@ function finishModalClose(restoreFocus) {
     rec.pickedUp = false;
   }
 
+  state.suppressHoverSfxUntil = performance.now() + 250;
   state.activeCard = null;
   state.modalOpen = false;
   state.modalPhase = 'closed';
@@ -7647,7 +8201,11 @@ function applyBackFaceBranding(deckKey, item) {
 }
 
 function triggerLinkCardFlip(rec) {
-  if (!rec || rec.destroyed || rec.recalling || isReducedMotion()) {
+  if (!rec || rec.destroyed || rec.recalling) {
+    return;
+  }
+  tabletopSfx.playCardSpin(rec.x);
+  if (isReducedMotion()) {
     return;
   }
   rec.flipActive = true;
@@ -7661,6 +8219,8 @@ function triggerCardOpen(rec, triggerEl, byKeyboard) {
   if (state.modalPhase !== 'closed' || !els.modal || !els.flipFloatWrap || !els.flipCard || !els.flipBack) {
     return;
   }
+  tabletopSfx.cancelPendingCardUnhover();
+  tabletopSfx.playCardFlipOpen(rec.x);
 
   state.lastFocusedEl = triggerEl || document.activeElement;
   state.openedByKeyboard = Boolean(byKeyboard);
@@ -7769,6 +8329,7 @@ function closeDetailModal() {
   stopActiveMediaPlayer();
 
   const rec = state.activeCard;
+  tabletopSfx.playCardFlipClose(rec ? rec.x : state.layout.viewportW / 2);
   if (isReducedMotion() || !state.app || !rec || rec.destroyed) {
     finishModalClose(true);
     return;
@@ -7859,6 +8420,13 @@ function bindEvents() {
       applyThemeMode(btn.dataset.themeMode || 'system', true);
     });
   }
+
+  if (els.sfxToggle) {
+    els.sfxToggle.addEventListener('click', () => {
+      tabletopSfx.toggle();
+    });
+  }
+  tabletopSfx.bindUnlockGestures();
 
   if (colorSchemeMQ && typeof colorSchemeMQ.addEventListener === 'function') {
     colorSchemeMQ.addEventListener('change', () => {
@@ -8086,6 +8654,7 @@ async function bootstrap(data) {
   syncNavDeckState(state.activeDeck);
   syncBlogHeaderChrome(state.activeDeck === 'blog');
   syncThemeControls();
+  tabletopSfx.syncToggleUI();
   bindEvents();
 
   if (document.fonts && document.fonts.ready) {

@@ -385,6 +385,7 @@ button {
 /* Conventional 3-way icon theme segmented control */
 .theme-switch {
   display: inline-flex;
+  flex: none;
   align-items: center;
   height: 36px;
   gap: 2px;
@@ -423,6 +424,52 @@ button {
   display: block;
   width: 16px;
   height: 16px;
+}
+
+/* Compact tabletop SFX mute toggle */
+.sfx-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1.5px solid var(--surface1);
+  background: var(--switch-bg);
+  color: var(--subtext);
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.sfx-toggle:hover {
+  border-color: var(--control-border);
+  background: var(--surface0);
+  color: var(--text);
+}
+
+.sfx-toggle[aria-pressed="false"],
+:root[data-sfx="off"] .sfx-toggle {
+  color: var(--muted-text);
+}
+
+.sfx-toggle .sfx-icon {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.sfx-toggle .sfx-icon[hidden] {
+  display: none;
+}
+
+:root[data-sfx="off"] .sfx-toggle .sfx-icon--on {
+  display: none;
+}
+
+:root[data-sfx="off"] .sfx-toggle .sfx-icon--off {
+  display: block;
 }
 
 /* Open tabletop scroll spacer + aligned keyboard/pointer button layer */
@@ -3170,7 +3217,7 @@ a.detail-stat.is-fresh:hover {
 
   .header-controls {
     width: 100%;
-    justify-content: space-between;
+    justify-content: flex-start;
     gap: 8px 12px;
   }
 
@@ -3179,6 +3226,7 @@ a.detail-stat.is-fresh:hover {
     width: auto;
     flex: 1 1 140px;
     max-width: 184px;
+    margin-right: auto;
   }
 }
 
@@ -3246,7 +3294,8 @@ a.detail-stat.is-fresh:hover {
 
   .header-utility.header-github-btn,
   .header-utility.header-search {
-    flex: 1 1 auto;
+    flex: 1 1 120px;
+    min-width: 0;
     max-width: none;
   }
 }
@@ -3257,6 +3306,7 @@ a.detail-stat.is-fresh:hover {
   .header-utility.header-github-btn,
   .header-utility.header-search,
   .theme-opt,
+  .sfx-toggle,
   .modal-art-link,
   .modal-title-arrow,
   .modal-eyebrow-arrow,

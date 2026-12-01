@@ -461,6 +461,12 @@ site:
 		"icon.svg",
 		"vendor/pixi.min.mjs",
 		"vendor/pixi.LICENSE",
+		"sfx/tile-deal-1.ogg",
+		"sfx/tile-deal-1.mp3",
+		"sfx/card-deal-1.ogg",
+		"sfx/card-deal-1.mp3",
+		"sfx/card-spin.ogg",
+		"sfx/card-spin.mp3",
 		".nojekyll",
 		"CNAME",
 	} {
@@ -468,6 +474,13 @@ site:
 		if _, err := os.Stat(path); err != nil {
 			t.Errorf("expected output file %q: %v", name, err)
 		}
+	}
+	sfxEntries, err := os.ReadDir(filepath.Join(outDir, "sfx"))
+	if err != nil {
+		t.Fatalf("read sfx output dir: %v", err)
+	}
+	if len(sfxEntries) != 34 {
+		t.Errorf("len(sfx output files) = %d, want 34", len(sfxEntries))
 	}
 
 	cname, err := os.ReadFile(filepath.Join(outDir, "CNAME"))
@@ -515,6 +528,7 @@ site:
 		"btn-theme-system",
 		"btn-theme-light",
 		"btn-theme-dark",
+		"sfx-toggle",
 		"pixi-root",
 		"scroll-spacer",
 		"a11y-decks",
@@ -649,6 +663,8 @@ site:
 		"triggerLinkCardFlip",
 		"selectPrimaryLinkStat",
 		"noopener,noreferrer",
+		"wimpys-world-sfx",
+		"tabletopSfx",
 	} {
 		if !strings.Contains(appJS, wantJS) {
 			t.Errorf("app.js missing expected snippet %q", wantJS)
@@ -690,6 +706,7 @@ site:
 		".blog-modal-tag",
 		".modal-desc-wrap",
 		".subscribe-tile-grid",
+		".sfx-toggle",
 	} {
 		if !strings.Contains(styleCSS, wantCSS) {
 			t.Errorf("style.css missing expected snippet %q", wantCSS)

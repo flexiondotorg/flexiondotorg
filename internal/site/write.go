@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-//go:embed web/* web/vendor/*
+//go:embed web/* web/vendor/* web/sfx/*
 var webAssets embed.FS
 
 type indexTemplateData struct {
@@ -30,7 +30,7 @@ type indexTemplateData struct {
 }
 
 // Write emits the static portfolio site (index.html, data.json, style.css,
-// app.js, icon.svg, vendor/pixi.min.mjs, vendor/pixi.LICENSE, .nojekyll,
+// app.js, icon.svg, vendor/pixi.min.mjs, vendor/pixi.LICENSE, sfx/*, .nojekyll,
 // and optional CNAME) into outDir.
 func Write(outDir string, data *SiteData) error {
 	if data == nil {
@@ -90,6 +90,10 @@ func Write(outDir string, data *SiteData) error {
 		if err := writeRootFile(root, asset, content); err != nil {
 			return err
 		}
+	}
+
+	if err := writeEmbeddedDir(root, "sfx"); err != nil {
+		return err
 	}
 
 	if err := writeRootFile(root, ".nojekyll", nil); err != nil {
@@ -153,6 +157,30 @@ func renderIndexHTML(data *SiteData) ([]byte, error) {
 		return nil, fmt.Errorf("site: execute index.html template: %w", err)
 	}
 	return buf.Bytes(), nil
+}
+
+func writeEmbeddedDir(root *os.Root, dir string) error {
+	if err := root.Mkdir(dir, 0o750); err != nil && !errors.Is(err, os.ErrExist) {
+		return fmt.Errorf("site: create %s directory: %w", dir, err)
+	}
+	entries, err := fs.ReadDir(webAssets, "web/"+dir)
+	if err != nil {
+		return fmt.Errorf("site: read embedded %s directory: %w", dir, err)
+	}
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		rel := dir + "/" + entry.Name()
+		content, readErr := fs.ReadFile(webAssets, "web/"+rel)
+		if readErr != nil {
+			return fmt.Errorf("site: read embedded asset %q: %w", rel, readErr)
+		}
+		if err := writeRootFile(root, rel, content); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func writeRootFile(root *os.Root, name string, content []byte) error {
