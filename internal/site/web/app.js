@@ -1231,33 +1231,28 @@ function extractCardTopTrumpsModel(deckKey, item, p) {
     const latest = entries[0];
     rows.push({ label: 'LATEST', value: latest && latest.episode ? `#${latest.episode}` : (latest && latest.age) || '—', valueColor: p.text });
     rows.push({ label: 'LISTEN', value: `${(item.subscribe_links || []).length || 1} feeds`, valueColor: p.linkText });
-  } else if (item.kind === 'post') {
-    const tags = Array.isArray(item.tags) ? item.tags.filter(Boolean) : [];
-    rows.push({ label: 'PUBLISHED', value: item.date_label || item.age || '—', valueColor: p.text });
-    if (tags.length > 0) {
-      rows.push({
-        label: 'TAGS',
-        value: tags.slice(0, 2).map((tag) => `#${tag}`).join(' '),
-        valueColor: p.subtext,
-      });
-    } else {
-      rows.push({ label: 'SITE', value: mediaHostLabel(item, 'wimpys.world/blog'), valueColor: p.subtext });
-    }
   } else if (item.kind === 'blog-hub') {
     const entries = item.entries || [];
     const latest = entries[0];
     rows.push({ label: 'LATEST', value: (latest && (latest.age || latest.date_label)) || '—', valueColor: p.text });
     rows.push({ label: 'SITE', value: mediaHostLabel(item, 'wimpys.world/blog'), valueColor: p.subtext });
+  } else if (deckKey === 'blog' || item.kind === 'post') {
+    const readTime = Number(item.read_time_minutes || item.readTime) || 0;
+    const readTimeVal = readTime > 0 ? `${readTime} min` : (item.duration || '—');
+    rows.push({ label: 'READ TIME', value: readTimeVal, valueColor: p.text });
+    rows.push({ label: 'PUBLISHED', value: item.date_label || item.age || '—', valueColor: p.subtext });
   } else {
     rows.push({ label: 'DURATION', value: item.duration || '—', valueColor: p.text });
     rows.push({ label: 'PUBLISHED', value: item.date_label || item.age || '—', valueColor: p.subtext });
   }
 
+  const hideTopBadge = item.kind === 'post' || (deckKey === 'blog' && item.kind !== 'blog-hub');
+
   return {
     accent,
     topLeft: item.category || (deckKey === 'blog' ? 'Blog' : 'Media'),
     dotColor: accent,
-    topBadge: item.badge || item.media_kind || '',
+    topBadge: hideTopBadge ? '' : (item.badge || item.media_kind || ''),
     topBadgeFresh: false,
     title: item.title || (deckKey === 'blog' ? 'Blog Post' : 'Media'),
     desc: item.summary || item.subtitle || '',
@@ -1693,7 +1688,12 @@ function drawCardFaceToCanvas(canvas, deckKey, item, p, artwork, renderScale = T
   const artCx = CARD_W / 2;
   const artCy = 73;
   const halo = ctx.createRadialGradient(artCx, artCy, 4, artCx, artCy, 38);
-  halo.addColorStop(0, p.name === 'latte' ? 'rgba(136, 57, 239, 0.10)' : 'rgba(203, 166, 247, 0.13)');
+  halo.addColorStop(
+    0,
+    deckKey === 'blog'
+      ? hexToRgba(model.accent, p.name === 'latte' ? 0.14 : 0.16)
+      : (p.name === 'latte' ? 'rgba(136, 57, 239, 0.10)' : 'rgba(203, 166, 247, 0.13)'),
+  );
   halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = halo;
   ctx.beginPath();
@@ -4758,13 +4758,24 @@ function hydrateSPASearch(root, targetURL) {
 
 function blogJSONToCardModel(raw, idx) {
   const tags = Array.isArray(raw && raw.tags) ? raw.tags.filter(Boolean) : [];
+  const tagLinks = Array.isArray(raw && raw.tagLinks)
+    ? raw.tagLinks
+      .filter((entry) => entry && entry.name && entry.url)
+      .map((entry) => ({
+        name: String(entry.name),
+        url: String(entry.url),
+      }))
+    : [];
   const readTime = Number(raw && raw.readTime) || 0;
   const accent = String((raw && raw.accent) || 'peach').toLowerCase().trim();
+  const description = String((raw && raw.description) || '');
+  const excerpt = String((raw && raw.excerpt) || '');
   return {
     id: (raw && raw.id) || `post-${idx}`,
     kind: 'post',
     title: String((raw && raw.title) || 'Blog Post'),
-    summary: String((raw && raw.description) || ''),
+    summary: description,
+    excerpt: excerpt || description,
     url: String((raw && raw.url) || '/blog/'),
     date_label: String((raw && (raw.date || raw.dateISO)) || ''),
     read_time_minutes: readTime,
@@ -4772,6 +4783,7 @@ function blogJSONToCardModel(raw, idx) {
     category: String((raw && raw.label) || 'Blog'),
     accent: accent || 'peach',
     tags,
+    tagLinks,
     icon_svg: BLOG_ICON_SVG,
   };
 }
@@ -6310,11 +6322,59 @@ function pickSpeechVoice(synth) {
   );
 }
 
-function buildBlogSpeechPlayer(speechText) {
+function extractArticleSpeechText(html, fallbackTitle) {
+  if (!html || typeof window.DOMParser !== 'function') {
+    return '';
+  }
+  const doc = new window.DOMParser().parseFromString(html, 'text/html');
+  const prose = doc.querySelector('.post-sheet .prose') || doc.querySelector('.prose');
+  if (!prose) {
+    return '';
+  }
+  const clone = prose.cloneNode(true);
+  const skip = clone.querySelectorAll('pre, .highlight, script, style, noscript, iframe, svg, button, .code-header');
+  for (let i = 0; i < skip.length; i += 1) {
+    if (skip[i].parentNode) {
+      skip[i].parentNode.removeChild(skip[i]);
+    }
+  }
+  const blocks = clone.querySelectorAll('h1, h2, h3, h4, h5, h6, p, li, blockquote');
+  const pieces = [];
+  for (let b = 0; b < blocks.length; b += 1) {
+    const node = blocks[b];
+    if ((node.tagName === 'BLOCKQUOTE' || node.tagName === 'LI') && node.querySelector('p')) {
+      continue;
+    }
+    let txt = String(node.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!txt) {
+      continue;
+    }
+    if (!/[.!?:;]$/.test(txt)) {
+      txt += '.';
+    }
+    pieces.push(txt);
+  }
+  const combined = pieces.length > 0
+    ? pieces.join(' ')
+    : String(clone.textContent || '').replace(/\s+/g, ' ').trim();
+  if (!combined) {
+    return '';
+  }
+  let titlePrefix = String(fallbackTitle || '').trim();
+  if (titlePrefix && combined.toLowerCase().indexOf(titlePrefix.toLowerCase()) !== 0) {
+    if (!/[.!?]$/.test(titlePrefix)) {
+      titlePrefix += '.';
+    }
+    return `${titlePrefix} ${combined}`;
+  }
+  return combined;
+}
+
+function buildBlogSpeechPlayer(speechText, postUrl, postTitle) {
   if (!('speechSynthesis' in window) || typeof window.SpeechSynthesisUtterance !== 'function') {
     return null;
   }
-  const chunks = splitSpeechChunks(speechText, 210);
+  let chunks = splitSpeechChunks(speechText, 210);
   if (chunks.length === 0) {
     return null;
   }
@@ -6322,6 +6382,8 @@ function buildBlogSpeechPlayer(speechText) {
   const synth = window.speechSynthesis;
   const wrap = el('div', 'media-player');
   wrap.dataset.playerKind = 'blog-tts';
+  wrap.dataset.ttsParts = String(chunks.length);
+  wrap.dataset.ttsFullLoaded = 'false';
   wrap.addEventListener('click', (ev) => {
     ev.stopPropagation();
   });
@@ -6406,10 +6468,36 @@ function buildBlogSpeechPlayer(speechText) {
   let isPlaying = false;
   let runToken = 0;
   let disposed = false;
+  let fullLoaded = false;
+  let loadingFull = false;
+  let fetchToken = 0;
+  let resolvedPostUrl = '';
+  if (postUrl && isSafeURL(postUrl)) {
+    try {
+      resolvedPostUrl = new URL(postUrl, window.location.href).href;
+    } catch (_) {
+      resolvedPostUrl = '';
+    }
+  }
+
+  const isSameOriginUrl = (url) => {
+    if (!url) {
+      return false;
+    }
+    try {
+      return new URL(url, window.location.href).origin === window.location.origin;
+    } catch (_) {
+      return false;
+    }
+  };
 
   const setStatus = (msg) => {
+    const prevHidden = statusEl.hidden;
     statusEl.textContent = msg;
     statusEl.hidden = !msg;
+    if (prevHidden !== statusEl.hidden) {
+      clampMediaModalDescription();
+    }
   };
 
   const syncPlayUI = () => {
@@ -6423,9 +6511,12 @@ function buildBlogSpeechPlayer(speechText) {
   const syncProgressUI = () => {
     const denom = Math.max(1, chunks.length - 1);
     const ratio = chunks.length <= 1 ? (isPlaying ? 1 : 0) : currentIdx / denom;
+    seek.max = String(Math.max(0, chunks.length - 1));
     seek.value = String(currentIdx);
     setRangeProgress(seek, ratio);
     elapsedEl.textContent = `Part ${currentIdx + 1} / ${chunks.length}`;
+    totalEl.textContent = `${chunks.length} ${chunks.length === 1 ? 'part' : 'parts'}`;
+    wrap.dataset.ttsParts = String(chunks.length);
   };
 
   const syncVolumeUI = () => {
@@ -6495,9 +6586,53 @@ function buildBlogSpeechPlayer(speechText) {
     synth.speak(utter);
   };
 
+  const loadFullArticleAndSpeak = () => {
+    loadingFull = true;
+    const myFetchToken = ++fetchToken;
+    setStatus('Loading full post…');
+
+    window.fetch(resolvedPostUrl, { credentials: 'same-origin' })
+      .then((resp) => {
+        if (!resp || !resp.ok) {
+          throw new Error(`HTTP ${resp ? resp.status : 'error'}`);
+        }
+        return resp.text();
+      })
+      .then((html) => {
+        if (disposed || myFetchToken !== fetchToken) {
+          return;
+        }
+        const fullText = extractArticleSpeechText(html, postTitle);
+        const fullChunks = fullText ? splitSpeechChunks(fullText, 210) : [];
+        if (fullChunks.length > 0) {
+          chunks = fullChunks;
+          currentIdx = Math.min(currentIdx, chunks.length - 1);
+          wrap.dataset.ttsFullLoaded = 'true';
+        }
+        fullLoaded = true;
+        loadingFull = false;
+        syncProgressUI();
+        speakFrom(currentIdx);
+      })
+      .catch(() => {
+        if (disposed || myFetchToken !== fetchToken) {
+          return;
+        }
+        fullLoaded = true;
+        loadingFull = false;
+        speakFrom(currentIdx);
+      });
+  };
+
   playBtn.addEventListener('click', (ev) => {
     ev.stopPropagation();
     if (disposed) {
+      return;
+    }
+    if (loadingFull) {
+      fetchToken += 1;
+      loadingFull = false;
+      setStatus('');
       return;
     }
     if (isPlaying) {
@@ -6506,6 +6641,8 @@ function buildBlogSpeechPlayer(speechText) {
       isPlaying = false;
       syncPlayUI();
       setStatus('Paused');
+    } else if (!fullLoaded && typeof window.fetch === 'function' && isSameOriginUrl(resolvedPostUrl)) {
+      loadFullArticleAndSpeak();
     } else {
       speakFrom(currentIdx);
     }
@@ -6516,6 +6653,8 @@ function buildBlogSpeechPlayer(speechText) {
     if (disposed) {
       return;
     }
+    fetchToken += 1;
+    loadingFull = false;
     runToken += 1;
     synth.cancel();
     currentIdx = 0;
@@ -6579,6 +6718,8 @@ function buildBlogSpeechPlayer(speechText) {
 
   state.mediaCleanup = () => {
     disposed = true;
+    fetchToken += 1;
+    loadingFull = false;
     runToken += 1;
     isPlaying = false;
     synth.cancel();
@@ -6722,6 +6863,20 @@ function resolveHostMeta(hostRef) {
   };
 }
 
+function resolveBlogTagLinks(item) {
+  if (Array.isArray(item && item.tagLinks) && item.tagLinks.length > 0) {
+    return item.tagLinks.filter((entry) => entry && entry.name && entry.url);
+  }
+  const tags = Array.isArray(item && item.tags) ? item.tags.filter(Boolean) : [];
+  return tags.map((name) => {
+    const slug = String(name).toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    return {
+      name: String(name),
+      url: `/blog/tags/${encodeURIComponent(slug || String(name))}/`,
+    };
+  });
+}
+
 function buildModalHeader(deckKey, item, primaryURL) {
   const header = el('div', 'modal-header');
   const titleGroup = el('div', 'modal-title-group');
@@ -6742,7 +6897,16 @@ function buildModalHeader(deckKey, item, primaryURL) {
   const h2 = el('h2', 'modal-title');
   h2.id = 'modal-title';
   if (primaryURL && isSafeURL(primaryURL)) {
-    h2.appendChild(linkEl(primaryURL, 'modal-title-link', titleText));
+    if (deckKey === 'blog') {
+      const titleLink = linkEl(primaryURL, 'modal-title-link');
+      titleLink.appendChild(document.createTextNode(`${titleText} `));
+      const arrow = el('span', 'modal-title-arrow', '→');
+      arrow.setAttribute('aria-hidden', 'true');
+      titleLink.appendChild(arrow);
+      h2.appendChild(titleLink);
+    } else {
+      h2.appendChild(linkEl(primaryURL, 'modal-title-link', titleText));
+    }
   } else {
     h2.textContent = titleText;
   }
@@ -6794,6 +6958,12 @@ function buildModalHeader(deckKey, item, primaryURL) {
     }
     if (item.date_label) {
       appendPart(item.date_label);
+    }
+    if (deckKey === 'blog') {
+      const readTime = Number(item.read_time_minutes || item.readTime) || 0;
+      if (readTime > 0) {
+        appendPart(`${readTime} min read`);
+      }
     }
     titleCol.appendChild(eyebrow);
   }
@@ -7045,30 +7215,34 @@ function buildModalContent(deckKey, item) {
         scroll.appendChild(mediaActions);
       }
     }
-  } else if (deckKey === 'media' || deckKey === 'blog') {
-    if (deckKey === 'blog') {
-      const mediaStats = el('div', 'detail-stats');
-      if (item.episode) {
-        mediaStats.appendChild(el('span', 'detail-stat', `#${item.episode}`));
-      }
-      if (item.kind === 'video' && item.media_kind) {
-        mediaStats.appendChild(el('span', 'detail-stat', item.media_kind));
-      }
-      if (item.duration) {
-        mediaStats.appendChild(el('span', 'detail-stat', item.duration));
-      } else if (item.read_time_minutes > 0) {
-        mediaStats.appendChild(el('span', 'detail-stat', `${item.read_time_minutes} min read`));
-      }
-      if (item.date_label) {
-        mediaStats.appendChild(el('span', 'detail-stat', item.date_label));
-      } else if (item.age) {
-        mediaStats.appendChild(el('span', 'detail-stat', item.age));
-      }
-      if (mediaStats.childElementCount > 0) {
-        scroll.appendChild(mediaStats);
+  } else if (deckKey === 'blog') {
+    scroll.classList.add('flip-back-scroll--blog');
+    const bodyText = item.excerpt || item.summary || '';
+    const ttsSource = item.excerpt || item.speech_text || item.summary || item.title || '';
+
+    if (ttsSource) {
+      const ttsPlayer = buildBlogSpeechPlayer(ttsSource, primaryURL, item.title || 'Blog Post');
+      if (ttsPlayer) {
+        scroll.appendChild(ttsPlayer);
       }
     }
 
+    if (bodyText) {
+      const descWrap = el('div', 'modal-desc-wrap');
+      descWrap.appendChild(el('p', 'modal-desc modal-desc-text', bodyText));
+      scroll.appendChild(descWrap);
+    }
+
+    const tagLinks = resolveBlogTagLinks(item);
+    if (tagLinks.length > 0) {
+      const tagsRow = el('div', 'blog-modal-tags');
+      tagsRow.setAttribute('aria-label', 'Post tags');
+      for (const tag of tagLinks) {
+        tagsRow.appendChild(linkEl(tag.url, 'blog-modal-tag', tag.name));
+      }
+      scroll.appendChild(tagsRow);
+    }
+  } else if (deckKey === 'media') {
     if (item.summary) {
       scroll.appendChild(el('p', 'modal-desc', item.summary));
     }
@@ -7076,19 +7250,12 @@ function buildModalContent(deckKey, item) {
     if (item.kind === 'podcast-hub' && item.audio_url && isSafeURL(item.audio_url)) {
       const playerLabel = item.episode ? `Play Latest · Episode #${item.episode}` : 'Play Episode';
       scroll.appendChild(buildPodcastAudioPlayer(item.audio_url, playerLabel, item.duration || ''));
-    } else if (item.kind === 'post' && (item.speech_text || item.summary)) {
-      const ttsPlayer = buildBlogSpeechPlayer(item.speech_text || item.summary);
-      if (ttsPlayer) {
-        scroll.appendChild(ttsPlayer);
-      }
     }
 
     const mediaActions = el('div', 'detail-actions');
     let primaryLabel = 'Open ↗';
     let primaryHref = item.url;
-    if (item.kind === 'post') {
-      primaryLabel = 'Read full post ↗';
-    } else if (item.kind === 'podcast-hub') {
+    if (item.kind === 'podcast-hub') {
       primaryLabel = 'Visit Linux Matters ↗';
       primaryHref = (item.site_url && isSafeURL(item.site_url)) ? item.site_url : item.url;
     } else if (item.kind === 'blog-hub') {
@@ -7097,7 +7264,7 @@ function buildModalContent(deckKey, item) {
     }
     mediaActions.appendChild(linkEl(primaryHref, 'action-btn is-primary', primaryLabel));
     if (item.site_url && item.site_url !== primaryHref && isSafeURL(item.site_url)) {
-      const archiveLabel = item.kind === 'post' ? 'All Blog Posts ↗' : `All ${item.category || 'Entries'} ↗`;
+      const archiveLabel = `All ${item.category || 'Entries'} ↗`;
       mediaActions.appendChild(linkEl(item.site_url, 'action-btn', archiveLabel));
     }
     if (mediaActions.childElementCount > 0) {
@@ -7283,6 +7450,31 @@ function cancelCardModal(restoreFocus) {
 function clampMediaModalDescription() {
   if (!els.flipBack) {
     return;
+  }
+  const tagsRow = els.flipBack.querySelector('.blog-modal-tags');
+  if (tagsRow) {
+    const chips = tagsRow.querySelectorAll('.blog-modal-tag');
+    for (let c = 0; c < chips.length; c += 1) {
+      chips[c].hidden = false;
+    }
+    const maxRows = els.flipBack.clientHeight < 520 ? 1 : 2;
+    const rowTops = [];
+    for (let k = 0; k < chips.length; k += 1) {
+      const top = chips[k].offsetTop;
+      let matched = false;
+      for (let r = 0; r < rowTops.length; r += 1) {
+        if (Math.abs(rowTops[r] - top) <= 4) {
+          matched = true;
+          break;
+        }
+      }
+      if (!matched) {
+        rowTops.push(top);
+      }
+      if (rowTops.length > maxRows) {
+        chips[k].hidden = true;
+      }
+    }
   }
   const descWrap = els.flipBack.querySelector('.modal-desc-wrap');
   const descText = descWrap && descWrap.querySelector('.modal-desc-text');
@@ -7744,6 +7936,18 @@ function bindEvents() {
 async function bootstrap(data) {
   state.data = data;
   state.homeTitle = document.title || 'Martin Wimpress';
+
+  // Pin relative favicon URLs to root-relative paths before pushState changes document URL.
+  for (const iconLink of document.querySelectorAll('link[rel~="icon"][href]')) {
+    try {
+      const resolved = new URL(iconLink.getAttribute('href'), window.location.href);
+      if (resolved.origin === window.location.origin) {
+        iconLink.setAttribute('href', resolved.pathname + resolved.search);
+      }
+    } catch (_) {
+      // Ignore malformed icon URLs.
+    }
+  }
 
   const onBlogPath = window.location.pathname.startsWith('/blog');
   const initialDeck = onBlogPath ? 'blog' : resolveInitialDeck(data);

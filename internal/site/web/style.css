@@ -1787,18 +1787,23 @@ button {
   gap: 15px;
 }
 
-.flip-back-scroll--media {
+.flip-back-scroll--media,
+.flip-back-scroll--blog {
   overflow: hidden;
 }
 
 .flip-back-scroll--media > .modal-header,
 .flip-back-scroll--media > .media-player,
 .flip-back-scroll--media > .video-embed,
-.flip-back-scroll--media > .detail-actions {
+.flip-back-scroll--media > .detail-actions,
+.flip-back-scroll--blog > .modal-header,
+.flip-back-scroll--blog > .media-player,
+.flip-back-scroll--blog > .blog-modal-tags {
   flex: 0 0 auto;
 }
 
-.flip-back-scroll--media > .detail-actions {
+.flip-back-scroll--media > .detail-actions,
+.flip-back-scroll--blog > .blog-modal-tags {
   margin-top: auto;
 }
 
@@ -1937,6 +1942,35 @@ button {
   text-decoration: underline;
 }
 
+.flip-back-scroll--blog .modal-title-link {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--card-accent-text, var(--link-text)) 45%, transparent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+
+.flip-back-scroll--blog .modal-title-link:hover,
+.flip-back-scroll--blog .modal-title-link:focus-visible {
+  color: var(--link-text);
+  text-decoration-color: currentColor;
+}
+
+.modal-title-arrow {
+  display: inline-block;
+  margin-left: 0.08em;
+  color: var(--card-accent-text, var(--link-text));
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: transform 140ms ease, color 140ms ease;
+}
+
+.modal-title-link:hover .modal-title-arrow,
+.modal-title-link:focus-visible .modal-title-arrow {
+  color: var(--link-text);
+  transform: translateX(3px);
+}
+
 .modal-eyebrow-row {
   margin: 4px 0 0;
   display: flex;
@@ -2036,6 +2070,47 @@ button {
   white-space: pre-line;
   overflow-wrap: anywhere;
   margin: 0;
+}
+
+.blog-modal-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--surface0);
+  overflow: hidden;
+}
+
+.blog-modal-tag {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--surface1);
+  background: var(--mantle);
+  color: var(--subtext);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.35;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.blog-modal-tag[hidden] {
+  display: none;
+}
+
+.blog-modal-tag:hover,
+.blog-modal-tag:focus-visible {
+  border-color: var(--overlay0, var(--control-border));
+  background: var(--surface0);
+  color: var(--card-accent-text, var(--accent-text));
 }
 
 .detail-stats {
@@ -2660,7 +2735,8 @@ a.detail-stat.is-fresh:hover {
 }
 
 @media (max-height: 680px) {
-  .flip-back-scroll--media {
+  .flip-back-scroll--media,
+  .flip-back-scroll--blog {
     padding: 15px 18px 16px;
     gap: 12px;
   }
@@ -2867,7 +2943,9 @@ a.detail-stat.is-fresh:hover {
   .header-utility.header-search,
   .theme-opt,
   .modal-art-link,
+  .modal-title-arrow,
   .modal-close,
+  .blog-modal-tag,
   .detail-stat,
   .action-btn,
   .host-tile,
@@ -2888,6 +2966,8 @@ a.detail-stat.is-fresh:hover {
   }
 
   .modal-art-link:hover,
+  .modal-title-link:hover .modal-title-arrow,
+  .modal-title-link:focus-visible .modal-title-arrow,
   .host-tile:hover,
   .subscribe-tile:hover,
   .player-play-btn:hover,
