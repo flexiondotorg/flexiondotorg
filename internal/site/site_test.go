@@ -621,6 +621,9 @@ site:
 		"Read full post",
 		"youtube-nocookie.com/embed/",
 		"Watch on YouTube",
+		"clampMediaModalDescription",
+		"flip-back-scroll--media",
+		"subscribe-tile-grid",
 		"fullscreenchange",
 		"lastFullscreenExitAt",
 		"navigateBlogSPA",
@@ -669,6 +672,9 @@ site:
 		".article-shell",
 		".pagination",
 		".code-copy-btn",
+		".flip-back-scroll--media",
+		".modal-desc-wrap",
+		".subscribe-tile-grid",
 	} {
 		if !strings.Contains(styleCSS, wantCSS) {
 			t.Errorf("style.css missing expected snippet %q", wantCSS)
@@ -915,5 +921,124 @@ site:
 	}
 	if data.Links[2].LogoDataURI != "" || data.Links[2].LogoSVG != "" {
 		t.Fatalf("traversal logo path should be rejected: %+v", data.Links[2])
+	}
+}
+
+func TestBuildMediaNotesAndBoilerplateStripping(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
+	cfg, err := config.Parse([]byte(`
+profile:
+  name: "Martin Wimpress"
+  handle: "flexiondotorg"
+feeds:
+  podcast:
+    enabled: true
+    title: "Linux Matters Podcast"
+    url: "https://linuxmatters.sh/episode/index.xml"
+    site_url: "https://linuxmatters.sh"
+  youtube:
+    enabled: false
+    title: "YouTube"
+    url: "https://www.youtube.com/feeds/videos.xml?channel_id=UChpYmMp7EFaxuogUX1eAqyw"
+    site_url: "https://youtube.com/WimpysWorld"
+`))
+	if err != nil {
+		t.Fatalf("config.Parse failed: %v", err)
+	}
+
+	longIntro := strings.Repeat("NixOS packaging walkthrough with overlays and flakes. ", 25)
+	data, err := Build(Input{
+		Config: cfg,
+		Podcast: []rss.Item{
+			{
+				Title:       "Scratching Your Own Itch",
+				URL:         "https://linuxmatters.sh/95/",
+				PublishedAt: now.Add(-24 * time.Hour),
+				Episode:     "95",
+				Duration:    "40 min",
+				AudioURL:    "https://audio.linuxmatters.net/LMP95.mp3",
+				Subtitle:    "Short front-card subtitle.",
+				Summary: `<p>In this episode:</p>
+<ul>
+<li>Martin creates <a href="https://github.com/wimpysworld/haberdasher">Haberdasher</a>, to publish packages in <em>all</em> the formats.</li>
+<li>Alan makes an extension.<br/><ul><li>Use <a href="https://example.com">Exify</a>.</li></ul></li>
+</ul>
+<p>YOU CAN SEND YOUR FEEDBACK via show@linuxmatters.sh or the Contact Form.</p>
+<ul><li>Telegram</li></ul>`,
+			},
+		},
+		YouTube: []rss.Item{
+			{
+				Title:       "OBS Plugins on NixOS",
+				URL:         "https://www.youtube.com/watch?v=LiveID_1234",
+				VideoID:     "LiveID_1234",
+				MediaKind:   rss.MediaKindLivestream,
+				PublishedAt: now.Add(-24 * time.Hour),
+				Summary: "Continuing the journey for  NixOS.\n\nhttps://github.com/wimpysworld/nix-config\n\n" +
+					"Originally streamed live on Twitch:\n\nhttps://twitch.tv/wimpysworld\n\nHere's some of the kit I use:",
+			},
+			{
+				Title:       "Curly Apostrophe Kit Video",
+				URL:         "https://www.youtube.com/watch?v=VidID_56789",
+				VideoID:     "VidID_56789",
+				MediaKind:   rss.MediaKindVideo,
+				PublishedAt: now.Add(-48 * time.Hour),
+				Summary:     "First paragraph.\n\nSecond paragraph.\n\nHere’s some of the kit I use in my Home Studio:\nCamera",
+			},
+			{
+				Title:       "Long Description Video",
+				URL:         "https://www.youtube.com/watch?v=LongID_9012",
+				VideoID:     "LongID_9012",
+				MediaKind:   rss.MediaKindVideo,
+				PublishedAt: now.Add(-72 * time.Hour),
+				Summary:     longIntro + "\n\nHere's some of the kit I use:\nMic",
+			},
+		},
+		GeneratedAt: now,
+	})
+	if err != nil {
+		t.Fatalf("Build failed: %v", err)
+	}
+	if len(data.Media) != 4 {
+		t.Fatalf("len(Media) = %d, want 4", len(data.Media))
+	}
+
+	ep := data.Media[0]
+	if ep.Summary != "Short front-card subtitle." {
+		t.Errorf("podcast Summary = %q, want front-card subtitle unchanged", ep.Summary)
+	}
+	wantEpNotes := "In this episode:\n• Martin creates Haberdasher, to publish packages in all the formats.\n• Alan makes an extension.\n• Use Exify."
+	if ep.Notes != wantEpNotes {
+		t.Errorf("podcast Notes =\n%q\nwant:\n%q", ep.Notes, wantEpNotes)
+	}
+
+	yt1 := data.Media[1]
+	wantYT1Notes := "Continuing the journey for NixOS.\n\nhttps://github.com/wimpysworld/nix-config"
+	if yt1.Notes != wantYT1Notes {
+		t.Errorf("yt1 Notes = %q, want %q", yt1.Notes, wantYT1Notes)
+	}
+	if strings.Contains(yt1.Summary, "Twitch") || strings.Contains(yt1.Summary, "kit") {
+		t.Errorf("yt1 Summary leaked boilerplate: %q", yt1.Summary)
+	}
+	if yt1.Summary != "Continuing the journey for NixOS. https://github.com/wimpysworld/nix-config" {
+		t.Errorf("yt1 Summary = %q", yt1.Summary)
+	}
+
+	yt2 := data.Media[2]
+	if yt2.Notes != "First paragraph.\n\nSecond paragraph." {
+		t.Errorf("yt2 Notes = %q, want curly-apostrophe boilerplate stripped", yt2.Notes)
+	}
+
+	yt3 := data.Media[3]
+	if runes := len([]rune(yt3.Notes)); runes > maxMediaNotesRunes+1 {
+		t.Errorf("yt3 Notes rune length = %d, want <= %d", runes, maxMediaNotesRunes+1)
+	}
+	if !strings.HasSuffix(yt3.Notes, "…") {
+		t.Errorf("yt3 Notes should end with ellipsis when truncated: %q", yt3.Notes)
+	}
+	if strings.Contains(yt3.Notes, "kit") || strings.Contains(yt3.Summary, "kit") {
+		t.Errorf("yt3 leaked boilerplate into Notes or Summary")
 	}
 }

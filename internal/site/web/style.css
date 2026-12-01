@@ -1787,6 +1787,21 @@ button {
   gap: 15px;
 }
 
+.flip-back-scroll--media {
+  overflow: hidden;
+}
+
+.flip-back-scroll--media > .modal-header,
+.flip-back-scroll--media > .media-player,
+.flip-back-scroll--media > .video-embed,
+.flip-back-scroll--media > .detail-actions {
+  flex: 0 0 auto;
+}
+
+.flip-back-scroll--media > .detail-actions {
+  margin-top: auto;
+}
+
 .modal-header {
   display: flex;
   align-items: flex-start;
@@ -1959,6 +1974,12 @@ button {
   text-decoration: underline;
 }
 
+.modal-eyebrow .modal-eyebrow-link {
+  display: inline;
+  margin-top: 0;
+  font-size: inherit;
+}
+
 .modal-category-badge {
   display: inline-flex;
   align-items: center;
@@ -2000,6 +2021,21 @@ button {
   font-size: 0.92rem;
   line-height: 1.55;
   color: var(--text);
+}
+
+.modal-desc-wrap {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.modal-desc-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  margin: 0;
 }
 
 .detail-stats {
@@ -2546,55 +2582,91 @@ a.detail-stat.is-fresh:hover {
   display: none;
 }
 
-/* Subscribe pills and media entries */
-.subscribe-row {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 6px;
+/* 2x2 platform subscribe tile grid on Podcast card backs (matches .host-tile aesthetic) */
+.subscribe-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  flex: 0 0 auto;
+  margin-top: auto;
 }
 
-.subscribe-pill {
+.subscribe-tile {
+  --subscribe-color: var(--accent-text);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--mantle);
+  border: 1.5px solid var(--surface1);
+  color: var(--text);
+  text-decoration: none;
+  min-width: 0;
+  transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
+}
+
+.subscribe-tile[data-subscribe-accent="mauve"],
+.subscribe-tile[data-subscribe-icon="apple-podcasts"] { --subscribe-color: var(--mauve); }
+.subscribe-tile[data-subscribe-accent="green"],
+.subscribe-tile[data-subscribe-icon="spotify"] { --subscribe-color: var(--green); }
+.subscribe-tile[data-subscribe-accent="red"],
+.subscribe-tile[data-subscribe-icon="youtube"] { --subscribe-color: var(--red); }
+.subscribe-tile[data-subscribe-accent="peach"],
+.subscribe-tile[data-subscribe-icon="rss"] { --subscribe-color: var(--peach); }
+.subscribe-tile[data-subscribe-accent="blue"] { --subscribe-color: var(--blue); }
+.subscribe-tile[data-subscribe-accent="teal"] { --subscribe-color: var(--teal); }
+.subscribe-tile[data-subscribe-accent="yellow"] { --subscribe-color: var(--yellow); }
+.subscribe-tile[data-subscribe-accent="lavender"] { --subscribe-color: var(--lavender); }
+.subscribe-tile[data-subscribe-accent="sapphire"] { --subscribe-color: var(--sapphire); }
+.subscribe-tile[data-subscribe-accent="pink"] { --subscribe-color: var(--pink); }
+
+.subscribe-tile:hover {
+  border-color: var(--subscribe-color);
+  background: var(--surface0);
+  color: var(--text);
+  transform: translateY(-1px);
+}
+
+.subscribe-tile-icon {
+  width: 24px;
+  height: 24px;
+  flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  padding: 5px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--mantle);
-  border: 1.5px solid var(--control-border);
-  color: var(--text);
-  font-size: 0.74rem;
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-  text-decoration: none;
-  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+  color: var(--subscribe-color);
 }
 
-.subscribe-pill:hover {
-  border-color: var(--card-accent-text, var(--accent-text));
-  background: var(--surface0);
+.subscribe-tile-icon svg {
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+
+.subscribe-tile-label {
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--text);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.subscribe-tile:hover .subscribe-tile-label {
   color: var(--link-text);
 }
 
-.subscribe-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-}
+@media (max-height: 680px) {
+  .flip-back-scroll--media {
+    padding: 15px 18px 16px;
+    gap: 12px;
+  }
 
-.subscribe-pill svg {
-  width: 14px;
-  height: 14px;
-  display: block;
-  flex: none;
-}
-
-@media (max-width: 420px) {
-  .subscribe-row {
-    flex-wrap: wrap;
+  .subscribe-tile {
+    padding: 8px 10px;
   }
 }
 
@@ -2801,7 +2873,7 @@ a.detail-stat.is-fresh:hover {
   .host-tile,
   .source-card-link,
   .sponsor-chip,
-  .subscribe-pill,
+  .subscribe-tile,
   .media-entry-item,
   .pager-card,
   .blog-article-view .post-card,
@@ -2817,6 +2889,7 @@ a.detail-stat.is-fresh:hover {
 
   .modal-art-link:hover,
   .host-tile:hover,
+  .subscribe-tile:hover,
   .player-play-btn:hover,
   .pager-card:hover,
   .blog-article-view .post-card:hover,

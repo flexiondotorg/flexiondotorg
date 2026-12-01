@@ -215,6 +215,7 @@ type MediaCard struct {
 	Title           string          `json:"title"`
 	Subtitle        string          `json:"subtitle,omitempty"`
 	Summary         string          `json:"summary,omitempty"`
+	Notes           string          `json:"notes,omitempty"`
 	SpeechText      string          `json:"speech_text,omitempty"`
 	URL             string          `json:"url"`
 	SiteURL         string          `json:"site_url,omitempty"`

@@ -6677,19 +6677,26 @@ function actionLinkWithIcon(href, className, iconKind, label) {
   return a;
 }
 
-function buildSubscribeRow(links) {
-  const row = el('div', 'subscribe-row');
+function buildSubscribeGrid(links) {
+  const grid = el('div', 'subscribe-tile-grid');
   for (const sub of links) {
-    const pill = linkEl(sub.url, 'subscribe-pill');
-    if (sub.icon_svg) {
-      const iconSpan = el('span', 'subscribe-icon');
-      mountSVG(iconSpan, sub.icon_svg);
-      pill.appendChild(iconSpan);
+    const tile = linkEl(sub.url, 'subscribe-tile');
+    const accentKey = String(sub.accent || '').toLowerCase().trim();
+    if (accentKey) {
+      tile.dataset.subscribeAccent = accentKey;
     }
-    pill.appendChild(document.createTextNode(sub.label));
-    row.appendChild(pill);
+    if (sub.icon) {
+      tile.dataset.subscribeIcon = String(sub.icon).toLowerCase().trim();
+    }
+    if (sub.icon_svg) {
+      const iconSpan = el('span', 'subscribe-tile-icon');
+      mountSVG(iconSpan, sub.icon_svg);
+      tile.appendChild(iconSpan);
+    }
+    tile.appendChild(el('span', 'subscribe-tile-label', sub.label));
+    grid.appendChild(tile);
   }
-  return row;
+  return grid;
 }
 
 function resolveHostKey(hostRef) {
@@ -6757,22 +6764,38 @@ function buildModalHeader(deckKey, item, primaryURL) {
     }
     titleCol.appendChild(row);
   } else if (deckKey === 'media' || deckKey === 'blog') {
-    const parts = [item.category || (deckKey === 'blog' ? 'Blog' : 'Media')];
+    const eyebrow = el('p', 'modal-eyebrow');
+    const appendPart = (part) => {
+      if (eyebrow.childNodes.length > 0) {
+        eyebrow.appendChild(document.createTextNode(' · '));
+      }
+      if (typeof part === 'string') {
+        eyebrow.appendChild(document.createTextNode(part));
+      } else if (part) {
+        eyebrow.appendChild(part);
+      }
+    };
+    appendPart(item.category || (deckKey === 'blog' ? 'Blog' : 'Media'));
     if (item.episode) {
-      parts.push(`Episode #${item.episode}`);
+      const epText = `Episode #${item.episode}`;
+      if (deckKey === 'media' && item.url && isSafeURL(item.url)) {
+        appendPart(linkEl(item.url, 'modal-eyebrow-link', `${epText} ↗`));
+      } else {
+        appendPart(epText);
+      }
     } else if (item.kind === 'video' && item.media_kind) {
-      parts.push(item.media_kind);
+      appendPart(item.media_kind);
     }
     if (deckKey === 'media' && item.duration) {
       const hasAudioPlayer = Boolean(item.audio_url && isSafeURL(item.audio_url));
       if (item.kind === 'video' || (item.kind === 'episode' && !hasAudioPlayer)) {
-        parts.push(item.duration);
+        appendPart(item.duration);
       }
     }
     if (item.date_label) {
-      parts.push(item.date_label);
+      appendPart(item.date_label);
     }
-    titleCol.appendChild(el('p', 'modal-eyebrow', parts.join(' · ')));
+    titleCol.appendChild(eyebrow);
   }
 
   titleGroup.appendChild(titleCol);
@@ -6986,6 +7009,42 @@ function buildModalContent(deckKey, item) {
       pastSec.appendChild(list);
       scroll.appendChild(pastSec);
     }
+  } else if (deckKey === 'media' && (item.kind === 'episode' || item.kind === 'video')) {
+    scroll.classList.add('flip-back-scroll--media');
+    const bodyText = item.notes || item.summary || '';
+
+    if (item.kind === 'episode') {
+      if (item.audio_url && isSafeURL(item.audio_url)) {
+        scroll.appendChild(buildPodcastAudioPlayer(item.audio_url, 'Play Episode', item.duration || ''));
+      }
+      if (bodyText) {
+        const descWrap = el('div', 'modal-desc-wrap');
+        descWrap.appendChild(el('p', 'modal-desc modal-desc-text', bodyText));
+        scroll.appendChild(descWrap);
+      }
+      if (item.subscribe_links && item.subscribe_links.length > 0) {
+        scroll.appendChild(buildSubscribeGrid(item.subscribe_links));
+      }
+    } else {
+      let hasVideoEmbed = false;
+      if (isValidYouTubeVideoID(item.video_id)) {
+        const videoEmbed = buildYouTubeVideoPlayer(item.video_id, item.title);
+        if (videoEmbed) {
+          scroll.appendChild(videoEmbed);
+          hasVideoEmbed = true;
+        }
+      }
+      if (bodyText) {
+        const descWrap = el('div', 'modal-desc-wrap');
+        descWrap.appendChild(el('p', 'modal-desc modal-desc-text', bodyText));
+        scroll.appendChild(descWrap);
+      }
+      if (!hasVideoEmbed && item.url && isSafeURL(item.url)) {
+        const mediaActions = el('div', 'detail-actions');
+        mediaActions.appendChild(linkEl(item.url, 'action-btn is-primary', 'Watch on YouTube ↗'));
+        scroll.appendChild(mediaActions);
+      }
+    }
   } else if (deckKey === 'media' || deckKey === 'blog') {
     if (deckKey === 'blog') {
       const mediaStats = el('div', 'detail-stats');
@@ -7010,23 +7069,12 @@ function buildModalContent(deckKey, item) {
       }
     }
 
-    let hasVideoEmbed = false;
-    if (item.kind === 'video' && isValidYouTubeVideoID(item.video_id)) {
-      const videoEmbed = buildYouTubeVideoPlayer(item.video_id, item.title);
-      if (videoEmbed) {
-        scroll.appendChild(videoEmbed);
-        hasVideoEmbed = true;
-      }
-    }
-
     if (item.summary) {
       scroll.appendChild(el('p', 'modal-desc', item.summary));
     }
 
-    if ((item.kind === 'episode' || item.kind === 'podcast-hub') && item.audio_url && isSafeURL(item.audio_url)) {
-      const playerLabel = item.kind === 'podcast-hub' && item.episode
-        ? `Play Latest · Episode #${item.episode}`
-        : 'Play Episode';
+    if (item.kind === 'podcast-hub' && item.audio_url && isSafeURL(item.audio_url)) {
+      const playerLabel = item.episode ? `Play Latest · Episode #${item.episode}` : 'Play Episode';
       scroll.appendChild(buildPodcastAudioPlayer(item.audio_url, playerLabel, item.duration || ''));
     } else if (item.kind === 'post' && (item.speech_text || item.summary)) {
       const ttsPlayer = buildBlogSpeechPlayer(item.speech_text || item.summary);
@@ -7038,9 +7086,7 @@ function buildModalContent(deckKey, item) {
     const mediaActions = el('div', 'detail-actions');
     let primaryLabel = 'Open ↗';
     let primaryHref = item.url;
-    if (item.kind === 'episode') {
-      primaryLabel = 'Episode Page ↗';
-    } else if (item.kind === 'post') {
+    if (item.kind === 'post') {
       primaryLabel = 'Read full post ↗';
     } else if (item.kind === 'podcast-hub') {
       primaryLabel = 'Visit Linux Matters ↗';
@@ -7048,14 +7094,9 @@ function buildModalContent(deckKey, item) {
     } else if (item.kind === 'blog-hub') {
       primaryLabel = 'Visit Blog ↗';
       primaryHref = (item.site_url && isSafeURL(item.site_url)) ? item.site_url : item.url;
-    } else if (item.kind === 'video') {
-      primaryLabel = 'Watch on YouTube ↗';
     }
-    const showPrimaryAction = !(item.kind === 'video' && hasVideoEmbed);
-    if (showPrimaryAction) {
-      mediaActions.appendChild(linkEl(primaryHref, 'action-btn is-primary', primaryLabel));
-    }
-    if (item.site_url && (!showPrimaryAction || item.site_url !== primaryHref) && isSafeURL(item.site_url)) {
+    mediaActions.appendChild(linkEl(primaryHref, 'action-btn is-primary', primaryLabel));
+    if (item.site_url && item.site_url !== primaryHref && isSafeURL(item.site_url)) {
       const archiveLabel = item.kind === 'post' ? 'All Blog Posts ↗' : `All ${item.category || 'Entries'} ↗`;
       mediaActions.appendChild(linkEl(item.site_url, 'action-btn', archiveLabel));
     }
@@ -7064,10 +7105,7 @@ function buildModalContent(deckKey, item) {
     }
 
     if (item.subscribe_links && item.subscribe_links.length > 0) {
-      const subSec = el('div', 'detail-section');
-      subSec.appendChild(el('h3', 'detail-section-title', 'Subscribe'));
-      subSec.appendChild(buildSubscribeRow(item.subscribe_links));
-      scroll.appendChild(subSec);
+      scroll.appendChild(buildSubscribeGrid(item.subscribe_links));
     }
 
     if (item.entries && item.entries.length > 0) {
@@ -7242,6 +7280,28 @@ function cancelCardModal(restoreFocus) {
   finishModalClose(Boolean(restoreFocus));
 }
 
+function clampMediaModalDescription() {
+  if (!els.flipBack) {
+    return;
+  }
+  const descWrap = els.flipBack.querySelector('.modal-desc-wrap');
+  const descText = descWrap && descWrap.querySelector('.modal-desc-text');
+  if (!descWrap || !descText) {
+    return;
+  }
+  const availH = descWrap.clientHeight;
+  const computed = window.getComputedStyle(descText);
+  const parsedLH = parseFloat(computed.lineHeight);
+  const fontSize = parseFloat(computed.fontSize) || 14.72;
+  const lineHeight = Number.isFinite(parsedLH) && parsedLH > 0 ? parsedLH : fontSize * 1.55;
+  if (availH <= 0 || lineHeight <= 0) {
+    return;
+  }
+  const lines = Math.max(1, Math.floor((availH - 0.5) / lineHeight));
+  descText.style.webkitLineClamp = String(lines);
+  descText.style.lineClamp = String(lines);
+}
+
 function refreshOpenModalGeometry() {
   if (state.modalPhase !== 'open' || !els.modal || !els.flipFloatWrap || !els.flipCard) {
     return;
@@ -7253,6 +7313,7 @@ function refreshOpenModalGeometry() {
   els.flipFloatWrap.style.width = '';
   els.flipFloatWrap.style.height = '';
   els.flipFloatWrap.classList.toggle('is-floating', !isReducedMotion() && !inFullscreen);
+  clampMediaModalDescription();
 }
 
 function applyBackFaceBranding(deckKey, item) {
@@ -7314,6 +7375,7 @@ function triggerCardOpen(rec, triggerEl, byKeyboard) {
 
   els.modal.hidden = false;
   document.body.classList.add('modal-open');
+  clampMediaModalDescription();
 
   const fallback = fallbackModalDimensions();
   const rect = els.flipFloatWrap.getBoundingClientRect();
@@ -7382,6 +7444,7 @@ function triggerCardOpen(rec, triggerEl, byKeyboard) {
     els.flipCard.classList.add('is-settled');
     els.modal.style.setProperty('--backdrop-progress', '1');
     els.flipFloatWrap.classList.add('is-floating');
+    clampMediaModalDescription();
     els.flipBack.focus();
   };
 
@@ -7531,8 +7594,14 @@ function bindEvents() {
   document.addEventListener('webkitfullscreenchange', onFullscreenChange);
 
   window.addEventListener('resize', () => {
+    if (state.modalPhase === 'open' || state.modalPhase === 'flippingIn') {
+      clampMediaModalDescription();
+    }
     window.clearTimeout(state.resizeTimer);
-    state.resizeTimer = window.setTimeout(relayoutScene, 100);
+    state.resizeTimer = window.setTimeout(() => {
+      relayoutScene();
+      clampMediaModalDescription();
+    }, 100);
   });
 
   if (els.modal) {

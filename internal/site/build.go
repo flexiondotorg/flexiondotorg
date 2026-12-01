@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"html"
 	"net/http"
 	"net/url"
 	"os"
@@ -868,6 +869,7 @@ func buildMedia(
 				Title:          entry.Title,
 				Subtitle:       entry.Subtitle,
 				Summary:        fallbackText(entry.Subtitle, entry.Summary),
+				Notes:          formatPodcastNotes(item.Summary),
 				URL:            fallbackURL(entry.URL, pod.SiteURL),
 				SiteURL:        pod.SiteURL,
 				CoverURL:       strings.TrimSpace(pod.CoverURL),
@@ -901,12 +903,15 @@ func buildMedia(
 			if itemURL == "" && videoID != "" {
 				itemURL = "https://www.youtube.com/watch?v=" + videoID
 			}
+			ytNotes := formatYouTubeNotes(item.Summary)
+			ytSummary := truncateExcerpt(cleanSummaryText(ytNotes), 360)
 			cards = append(cards, MediaCard{
 				ID:          fmt.Sprintf("youtube-%d", i+1),
 				Kind:        "video",
 				Category:    "YouTube",
 				Title:       entry.Title,
-				Summary:     truncateExcerpt(entry.Summary, 360),
+				Summary:     ytSummary,
+				Notes:       ytNotes,
 				URL:         fallbackURL(itemURL, yt.SiteURL),
 				SiteURL:     yt.SiteURL,
 				VideoID:     videoID,
@@ -1002,11 +1007,83 @@ func toMediaEntry(item rss.Item, now time.Time) MediaEntry {
 	}
 }
 
+const maxMediaNotesRunes = 800
+
 var (
-	reCodeBlock   = regexp.MustCompile(`(?is)<(?:pre|script|style)\b[^>]*>[\s\S]*?</(?:pre|script|style)>`)
-	reBlockBreak  = regexp.MustCompile(`(?i)</(?:p|div|h[1-6]|li|blockquote|section|article|br)>`)
-	reInlineSpace = regexp.MustCompile(`[ \t]+`)
+	reCodeBlock          = regexp.MustCompile(`(?is)<(?:pre|script|style)\b[^>]*>[\s\S]*?</(?:pre|script|style)>`)
+	reScriptOrStyle      = regexp.MustCompile(`(?is)<(?:script|style)\b[^>]*>[\s\S]*?</(?:script|style)>`)
+	reBlockBreak         = regexp.MustCompile(`(?i)</(?:p|div|h[1-6]|li|blockquote|section|article|br)>`)
+	reHTMLBreak          = regexp.MustCompile(`(?i)<br\s*/?>`)
+	reHTMLListItemOpen   = regexp.MustCompile(`(?i)<li\b[^>]*>`)
+	reHTMLListItemClose  = regexp.MustCompile(`(?i)</li>`)
+	reHTMLBlockClose     = regexp.MustCompile(`(?i)</(?:p|div|h[1-6]|blockquote|section|article|ul|ol)>`)
+	reHTMLBlockOpen      = regexp.MustCompile(`(?i)<(?:p|div|h[1-6]|blockquote|section|article|ul|ol)\b[^>]*>`)
+	reHTMLTag            = regexp.MustCompile(`<[^>]+>`)
+	reInlineSpace        = regexp.MustCompile(`[ \t]+`)
+	rePodcastBoilerplate = regexp.MustCompile(`(?i)you can send your feedback`)
+	reYouTubeBoilerplate = regexp.MustCompile(`(?i)(?:originally streamed live on twitch:|here['’]s some of the kit)`)
 )
+
+func formatPodcastNotes(raw string) string {
+	formatted := formatStructuredNotesText(raw)
+	if loc := rePodcastBoilerplate.FindStringIndex(formatted); loc != nil {
+		formatted = strings.TrimSpace(formatted[:loc[0]])
+	}
+	return formatted
+}
+
+func formatYouTubeNotes(raw string) string {
+	formatted := formatStructuredNotesText(raw)
+	if loc := reYouTubeBoilerplate.FindStringIndex(formatted); loc != nil {
+		formatted = strings.TrimSpace(formatted[:loc[0]])
+	}
+	return truncateExcerpt(formatted, maxMediaNotesRunes)
+}
+
+func formatStructuredNotesText(raw string) string {
+	normalized := strings.ReplaceAll(raw, "\r\n", "\n")
+	normalized = strings.ReplaceAll(normalized, "\r", "\n")
+	if strings.TrimSpace(normalized) == "" {
+		return ""
+	}
+
+	cleaned := reScriptOrStyle.ReplaceAllString(normalized, "")
+	cleaned = reHTMLBreak.ReplaceAllString(cleaned, "\n")
+	cleaned = reHTMLListItemOpen.ReplaceAllString(cleaned, "\n• ")
+	cleaned = reHTMLListItemClose.ReplaceAllString(cleaned, "\n")
+	cleaned = reHTMLBlockClose.ReplaceAllString(cleaned, "\n\n")
+	cleaned = reHTMLBlockOpen.ReplaceAllString(cleaned, "\n")
+	cleaned = reHTMLTag.ReplaceAllString(cleaned, "")
+	cleaned = html.UnescapeString(cleaned)
+	cleaned = strings.ReplaceAll(cleaned, "\u00a0", " ")
+
+	rawLines := strings.Split(cleaned, "\n")
+	lines := make([]string, 0, len(rawLines))
+	pendingBlank := false
+	for _, rawLine := range rawLines {
+		line := strings.TrimSpace(reInlineSpace.ReplaceAllString(rawLine, " "))
+		if line == "" {
+			if len(lines) > 0 {
+				pendingBlank = true
+			}
+			continue
+		}
+		if line == "•" {
+			continue
+		}
+		if pendingBlank {
+			prev := lines[len(lines)-1]
+			isBulletAfterLeadIn := strings.HasPrefix(line, "• ") && strings.HasSuffix(prev, ":")
+			isAdjacentBullets := strings.HasPrefix(line, "• ") && strings.HasPrefix(prev, "• ")
+			if !isBulletAfterLeadIn && !isAdjacentBullets {
+				lines = append(lines, "")
+			}
+			pendingBlank = false
+		}
+		lines = append(lines, line)
+	}
+	return strings.TrimSpace(strings.Join(lines, "\n"))
+}
 
 func cleanSpeechText(title, rawHTML string) string {
 	stripped := reCodeBlock.ReplaceAllString(rawHTML, " ")
@@ -1041,10 +1118,10 @@ func truncateExcerpt(raw string, maxRunes int) string {
 		return trimmed
 	}
 	cut := string(runes[:maxRunes])
-	if idx := strings.LastIndexByte(cut, ' '); idx > maxRunes/2 {
+	if idx := strings.LastIndexAny(cut, " \n"); idx > len(cut)/2 {
 		cut = cut[:idx]
 	}
-	return strings.TrimRight(cut, " ,;:-") + "…"
+	return strings.TrimRight(cut, " \n,;:-") + "…"
 }
 
 func cleanSummaryText(raw string) string {
