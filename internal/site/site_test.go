@@ -537,6 +537,7 @@ site:
 		t.Errorf("index.html should not contain removed #intro-bio block")
 	}
 	for _, wantHeader := range []string{
+		`<link rel="alternate" type="application/rss+xml" title="Wimpy's World RSS" href="/blog/posts/rss.xml">`,
 		`<link rel="modulepreload" href="./vendor/pixi.min.mjs">`,
 		`class="header-inner"`,
 		`<a class="brand-block" href="./">`,
@@ -635,6 +636,8 @@ site:
 		"blog-cards-data",
 		"blog-spa-header",
 		"blog-spa-pagination",
+		".blog-pagination-bar",
+		"player-status sr-only",
 		"blog-article-view",
 		"/blog/css/chroma.css",
 		"history.pushState",
@@ -672,6 +675,9 @@ site:
 		".header-search",
 		".blog-spa-header",
 		".blog-spa-pagination",
+		".blog-pagination-bar",
+		".blog-pagination-nav",
+		".blog-rss-pill",
 		".blog-article-view",
 		".post-sheet",
 		".article-shell",

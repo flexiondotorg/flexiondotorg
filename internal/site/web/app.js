@@ -4937,10 +4937,13 @@ async function navigateBlogSPA(url, opts) {
         els.blogSpaHeader.hidden = false;
       } else {
         els.blogSpaHeader.hidden = true;
+        els.blogSpaHeader.style.top = '';
       }
     }
 
-    const paginationNode = doc.querySelector('nav[aria-label="Pagination"]') || doc.querySelector('.pagination');
+    const paginationNode = doc.querySelector('.blog-pagination-bar')
+      || doc.querySelector('nav[aria-label="Pagination"]')
+      || doc.querySelector('.pagination');
     if (els.blogSpaPagination) {
       els.blogSpaPagination.textContent = '';
       if (paginationNode) {
@@ -4950,6 +4953,7 @@ async function navigateBlogSPA(url, opts) {
         els.blogSpaPagination.hidden = false;
       } else {
         els.blogSpaPagination.hidden = true;
+        els.blogSpaPagination.style.top = '';
       }
     }
 
@@ -6064,7 +6068,8 @@ function buildPodcastAudioPlayer(audioURL, eyebrowText, durationHint) {
 
   const times = el('div', 'player-times');
   const elapsedEl = el('span', '', '00:00');
-  const totalEl = el('span', '', durationHint || '--:--');
+  let durationLabel = durationHint || '--:--';
+  const totalEl = el('span', '', durationLabel);
   times.appendChild(elapsedEl);
   times.appendChild(totalEl);
   progWrap.appendChild(seek);
@@ -6093,8 +6098,9 @@ function buildPodcastAudioPlayer(audioURL, eyebrowText, durationHint) {
   volRow.appendChild(volLabel);
   wrap.appendChild(volRow);
 
-  const statusEl = el('p', 'player-status');
-  statusEl.hidden = true;
+  const statusEl = el('p', 'player-status sr-only');
+  statusEl.setAttribute('aria-live', 'polite');
+  statusEl.setAttribute('aria-atomic', 'true');
   wrap.appendChild(statusEl);
 
   const audio = new Audio();
@@ -6105,10 +6111,12 @@ function buildPodcastAudioPlayer(audioURL, eyebrowText, durationHint) {
   let lastNonZeroVol = initVol > 0 ? initVol : 0.85;
   let disposed = false;
   let hasAttemptedPlay = false;
+  let statusMessage = '';
 
   const setStatus = (msg) => {
-    statusEl.textContent = msg;
-    statusEl.hidden = !msg;
+    statusMessage = msg ? String(msg) : '';
+    statusEl.textContent = statusMessage;
+    totalEl.textContent = statusMessage || durationLabel;
   };
 
   const syncPlayButton = (playing) => {
@@ -6212,7 +6220,10 @@ function buildPodcastAudioPlayer(audioURL, eyebrowText, durationHint) {
       return;
     }
     if (Number.isFinite(audio.duration) && audio.duration > 0) {
-      totalEl.textContent = formatAudioTime(audio.duration);
+      durationLabel = formatAudioTime(audio.duration);
+      if (!statusMessage) {
+        totalEl.textContent = durationLabel;
+      }
     }
   });
 
@@ -6460,8 +6471,9 @@ function buildBlogSpeechPlayer(speechText, postUrl, postTitle) {
   volRow.appendChild(volLabel);
   wrap.appendChild(volRow);
 
-  const statusEl = el('p', 'player-status');
-  statusEl.hidden = true;
+  const statusEl = el('p', 'player-status sr-only');
+  statusEl.setAttribute('aria-live', 'polite');
+  statusEl.setAttribute('aria-atomic', 'true');
   wrap.appendChild(statusEl);
 
   let currentIdx = 0;
@@ -6471,6 +6483,7 @@ function buildBlogSpeechPlayer(speechText, postUrl, postTitle) {
   let fullLoaded = false;
   let loadingFull = false;
   let fetchToken = 0;
+  let statusMessage = '';
   let resolvedPostUrl = '';
   if (postUrl && isSafeURL(postUrl)) {
     try {
@@ -6491,13 +6504,12 @@ function buildBlogSpeechPlayer(speechText, postUrl, postTitle) {
     }
   };
 
+  const formatPartCount = () => `${chunks.length} ${chunks.length === 1 ? 'part' : 'parts'}`;
+
   const setStatus = (msg) => {
-    const prevHidden = statusEl.hidden;
-    statusEl.textContent = msg;
-    statusEl.hidden = !msg;
-    if (prevHidden !== statusEl.hidden) {
-      clampMediaModalDescription();
-    }
+    statusMessage = msg ? String(msg) : '';
+    statusEl.textContent = statusMessage;
+    totalEl.textContent = statusMessage || formatPartCount();
   };
 
   const syncPlayUI = () => {
@@ -6515,7 +6527,7 @@ function buildBlogSpeechPlayer(speechText, postUrl, postTitle) {
     seek.value = String(currentIdx);
     setRangeProgress(seek, ratio);
     elapsedEl.textContent = `Part ${currentIdx + 1} / ${chunks.length}`;
-    totalEl.textContent = `${chunks.length} ${chunks.length === 1 ? 'part' : 'parts'}`;
+    totalEl.textContent = statusMessage || formatPartCount();
     wrap.dataset.ttsParts = String(chunks.length);
   };
 
@@ -6640,7 +6652,7 @@ function buildBlogSpeechPlayer(speechText, postUrl, postTitle) {
       synth.cancel();
       isPlaying = false;
       syncPlayUI();
-      setStatus('Paused');
+      setStatus('');
     } else if (!fullLoaded && typeof window.fetch === 'function' && isSameOriginUrl(resolvedPostUrl)) {
       loadFullArticleAndSpeak();
     } else {
