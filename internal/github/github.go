@@ -145,16 +145,18 @@ type Sponsor struct {
 
 // RepoMeta holds repository metadata and its optional latest release.
 type RepoMeta struct {
-	FullName      string
-	Owner         string
-	Name          string
-	Description   string
-	Homepage      string
-	HTMLURL       string
-	DefaultBranch string
-	Language      string
-	Stars         int
-	LatestRelease *Release
+	FullName        string
+	Owner           string
+	Name            string
+	Description     string
+	Homepage        string
+	HTMLURL         string
+	DefaultBranch   string
+	Language        string
+	Stars           int
+	OpenIssuesCount int
+	HasIssues       bool
+	LatestRelease   *Release
 }
 
 // ProfileData aggregates all GitHub profile sections for rendering.
@@ -190,18 +192,20 @@ type apiOwner struct {
 }
 
 type apiRepo struct {
-	FullName      string    `json:"full_name"`
-	Name          string    `json:"name"`
-	Owner         apiOwner  `json:"owner"`
-	Description   string    `json:"description"`
-	Homepage      string    `json:"homepage"`
-	HTMLURL       string    `json:"html_url"`
-	DefaultBranch string    `json:"default_branch"`
-	Language      string    `json:"language"`
-	Stargazers    int       `json:"stargazers_count"`
-	Private       bool      `json:"private"`
-	Fork          bool      `json:"fork"`
-	PushedAt      time.Time `json:"pushed_at"`
+	FullName        string    `json:"full_name"`
+	Name            string    `json:"name"`
+	Owner           apiOwner  `json:"owner"`
+	Description     string    `json:"description"`
+	Homepage        string    `json:"homepage"`
+	HTMLURL         string    `json:"html_url"`
+	DefaultBranch   string    `json:"default_branch"`
+	Language        string    `json:"language"`
+	Stargazers      int       `json:"stargazers_count"`
+	OpenIssuesCount int       `json:"open_issues_count"`
+	HasIssues       bool      `json:"has_issues"`
+	Private         bool      `json:"private"`
+	Fork            bool      `json:"fork"`
+	PushedAt        time.Time `json:"pushed_at"`
 }
 
 type apiRelease struct {
@@ -1062,16 +1066,18 @@ func (c *Client) FetchRepoMeta(ctx context.Context, fullName string) (RepoMeta, 
 	}
 
 	return RepoMeta{
-		FullName:      resolvedFull,
-		Owner:         resolvedOwner,
-		Name:          resolvedName,
-		Description:   strings.TrimSpace(r.Description),
-		Homepage:      strings.TrimSpace(r.Homepage),
-		HTMLURL:       htmlURL,
-		DefaultBranch: r.DefaultBranch,
-		Language:      r.Language,
-		Stars:         r.Stargazers,
-		LatestRelease: latest,
+		FullName:        resolvedFull,
+		Owner:           resolvedOwner,
+		Name:            resolvedName,
+		Description:     strings.TrimSpace(r.Description),
+		Homepage:        strings.TrimSpace(r.Homepage),
+		HTMLURL:         htmlURL,
+		DefaultBranch:   r.DefaultBranch,
+		Language:        r.Language,
+		Stars:           r.Stargazers,
+		OpenIssuesCount: r.OpenIssuesCount,
+		HasIssues:       r.HasIssues,
+		LatestRelease:   latest,
 	}, nil
 }
 

@@ -600,3 +600,153 @@ func writeTestJSON(t *testing.T, w http.ResponseWriter, v any) {
 		t.Fatalf("encode test JSON: %v", err)
 	}
 }
+
+func TestRunEnrichesProjectRepoStatsWithTokenAndSkipsWithout(t *testing.T) {
+	t.Parallel()
+
+	fixedNow := time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/repos/wimpysworld/demo-app":
+			writeTestJSON(t, w, map[string]any{
+				"full_name":         "wimpysworld/demo-app",
+				"name":              "demo-app",
+				"owner":             map[string]string{"login": "wimpysworld"},
+				"description":       "Demo tool",
+				"html_url":          "https://github.com/wimpysworld/demo-app",
+				"default_branch":    "main",
+				"language":          "Go",
+				"stargazers_count":  321,
+				"open_issues_count": 7,
+				"has_issues":        true,
+			})
+		case "/repos/wimpysworld/demo-app/releases/latest":
+			writeTestJSON(t, w, map[string]any{
+				"tag_name":     "v1.2.0",
+				"html_url":     "https://github.com/wimpysworld/demo-app/releases/tag/v1.2.0",
+				"published_at": fixedNow.Add(-72 * time.Hour),
+			})
+		case "/repos/wimpysworld/demo-app/commits":
+			w.Header().Set("Link", `<https://api.github.com/repos/wimpysworld/demo-app/commits?per_page=1&page=88>; rel="last"`)
+			writeTestJSON(t, w, []map[string]any{
+				{"commit": map[string]any{"committer": map[string]any{"date": fixedNow.Add(-24 * time.Hour)}}},
+			})
+		case "/repos/wimpysworld/demo-app/contributors":
+			w.Header().Set("Link", `<https://api.github.com/repos/wimpysworld/demo-app/contributors?per_page=1&anon=false&page=5>; rel="last"`)
+			writeTestJSON(t, w, []map[string]any{{"login": "flexiondotorg"}})
+		case "/repos/wimpysworld/demo-app/pulls":
+			if r.URL.Query().Get("state") == "open" {
+				w.Header().Set("Link", `<https://api.github.com/repos/wimpysworld/demo-app/pulls?state=open&per_page=1&page=2>; rel="last"`)
+				writeTestJSON(t, w, []map[string]any{{"id": 1}})
+				return
+			}
+			w.Header().Set("Link", `<https://api.github.com/repos/wimpysworld/demo-app/pulls?state=closed&per_page=1&page=19>; rel="last"`)
+			writeTestJSON(t, w, []map[string]any{{"id": 2}})
+		case "/search/issues":
+			writeTestJSON(t, w, map[string]any{"total_count": 34, "items": []any{}})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "vitrine.yaml")
+	cfgYAML := `profile:
+  name: "Martin Wimpress"
+haberdasher:
+  enabled: false
+projects:
+  - repo: "wimpysworld/demo-app"
+site:
+  title: "Martin Wimpress"
+`
+	if err := os.WriteFile(cfgPath, []byte(cfgYAML), 0o600); err != nil {
+		t.Fatalf("write config: %v", err)
+	}
+
+	// 1. With token: repo_stats is fetched and persisted.
+	outWithToken := filepath.Join(dir, "dist-token")
+	cacheFile := filepath.Join(dir, "cache.json")
+	var stderrToken bytes.Buffer
+	err := run(context.Background(), []string{
+		"-verbose",
+		"-config", cfgPath,
+		"-out", outWithToken,
+		"-cache", cacheFile,
+	}, runtimeDeps{
+		now:        func() time.Time { return fixedNow },
+		httpClient: srv.Client(),
+		githubClient: &gh.Client{
+			HTTPClient: srv.Client(),
+			APIBaseURL: srv.URL,
+			RawBaseURL: srv.URL,
+			WebBaseURL: srv.URL,
+			Token:      "test-token",
+		},
+		stderr: &stderrToken,
+	})
+	if err != nil {
+		t.Fatalf("run with token failed: %v\nstderr:\n%s", err, stderrToken.String())
+	}
+
+	raw, err := os.ReadFile(filepath.Join(outWithToken, "data.json"))
+	if err != nil {
+		t.Fatalf("read data.json: %v", err)
+	}
+	var gotToken site.SiteData
+	if err := json.Unmarshal(raw, &gotToken); err != nil {
+		t.Fatalf("unmarshal data.json: %v", err)
+	}
+	if len(gotToken.Projects) != 1 || gotToken.Projects[0].RepoStats == nil {
+		t.Fatalf("expected 1 project with RepoStats, got: %+v", gotToken.Projects)
+	}
+	rs := gotToken.Projects[0].RepoStats
+	if rs.Commits != 88 || rs.LastCommitAge != "1d ago" || !rs.HasIssues || rs.OpenIssues != 5 || rs.ClosedIssues == nil || *rs.ClosedIssues != 34 || rs.OpenPRs != 2 || rs.ClosedPRs != 19 || rs.Contributors != 5 {
+		t.Errorf("unexpected RepoStats: %+v", rs)
+	}
+
+	// 2. Without token: skips per-repo stats API calls and backfills from cache with refreshed LastCommitAge.
+	outNoToken := filepath.Join(dir, "dist-notoken")
+	var stderrNoToken bytes.Buffer
+	laterNow := fixedNow.Add(48 * time.Hour)
+	err = run(context.Background(), []string{
+		"-verbose",
+		"-config", cfgPath,
+		"-out", outNoToken,
+		"-cache", cacheFile,
+	}, runtimeDeps{
+		now:        func() time.Time { return laterNow },
+		httpClient: srv.Client(),
+		githubClient: &gh.Client{
+			HTTPClient: srv.Client(),
+			APIBaseURL: srv.URL,
+			RawBaseURL: srv.URL,
+			WebBaseURL: srv.URL,
+			Token:      "",
+		},
+		stderr: &stderrNoToken,
+	})
+	if err != nil {
+		t.Fatalf("run without token failed: %v\nstderr:\n%s", err, stderrNoToken.String())
+	}
+	if !strings.Contains(stderrNoToken.String(), "skipping per-repository GitHub stats") {
+		t.Errorf("expected skip message in stderr, got: %s", stderrNoToken.String())
+	}
+
+	rawNoToken, err := os.ReadFile(filepath.Join(outNoToken, "data.json"))
+	if err != nil {
+		t.Fatalf("read no-token data.json: %v", err)
+	}
+	var gotNoToken site.SiteData
+	if err := json.Unmarshal(rawNoToken, &gotNoToken); err != nil {
+		t.Fatalf("unmarshal no-token data.json: %v", err)
+	}
+	if len(gotNoToken.Projects) != 1 || gotNoToken.Projects[0].RepoStats == nil {
+		t.Fatalf("expected cached RepoStats backfilled, got: %+v", gotNoToken.Projects)
+	}
+	if gotNoToken.Projects[0].RepoStats.LastCommitAge != "3d ago" {
+		t.Errorf("backfilled LastCommitAge = %q, want 3d ago", gotNoToken.Projects[0].RepoStats.LastCommitAge)
+	}
+}

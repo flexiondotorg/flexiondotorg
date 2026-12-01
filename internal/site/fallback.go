@@ -12,7 +12,9 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
+	"github.com/flexiondotorg/flexiondotorg/internal/render"
 	"github.com/flexiondotorg/flexiondotorg/internal/rss"
 )
 
@@ -196,8 +198,12 @@ func mergeProjects(current, fallback *SiteData, haberdasherMissing bool, report 
 	if len(fallback.Projects) == 0 {
 		return
 	}
+	now := parseGeneratedAt(current.GeneratedAt)
 	if len(current.Projects) == 0 {
-		current.Projects = slices.Clone(fallback.Projects)
+		current.Projects = make([]ProjectCard, len(fallback.Projects))
+		for i, prev := range fallback.Projects {
+			current.Projects[i] = cloneProjectCard(prev, now)
+		}
 		current.Stats.ProjectCount = len(current.Projects)
 		report.ProjectsRestored = len(current.Projects)
 		return
@@ -223,7 +229,7 @@ func mergeProjects(current, fallback *SiteData, haberdasherMissing bool, report 
 			present["slug:"+strings.ToLower(cur.Slug)] = true
 		}
 		prev, ok := lookupFallbackProject(*cur, byKey)
-		if ok && backfillProject(cur, prev) {
+		if ok && backfillProject(cur, prev, now) {
 			report.ProjectsEnriched++
 		}
 	}
@@ -233,7 +239,7 @@ func mergeProjects(current, fallback *SiteData, haberdasherMissing bool, report 
 			if isProjectPresent(prev, present) {
 				continue
 			}
-			current.Projects = append(current.Projects, prev)
+			current.Projects = append(current.Projects, cloneProjectCard(prev, now))
 			report.ProjectsRestored++
 		}
 		if report.ProjectsRestored > 0 && current.DefaultSort == "stars" {
@@ -276,7 +282,7 @@ func isProjectPresent(p ProjectCard, present map[string]bool) bool {
 	return p.Slug != "" && present["slug:"+strings.ToLower(p.Slug)]
 }
 
-func backfillProject(cur *ProjectCard, prev ProjectCard) bool {
+func backfillProject(cur *ProjectCard, prev ProjectCard, now time.Time) bool {
 	changed := false
 	if cur.Stars == 0 && prev.Stars > 0 {
 		cur.Stars = prev.Stars
@@ -315,7 +321,71 @@ func backfillProject(cur *ProjectCard, prev ProjectCard) bool {
 		cur.Hosts = slices.Clone(prev.Hosts)
 		changed = true
 	}
+	if backfillProjectRepoStats(cur, prev.RepoStats, now) {
+		changed = true
+	}
 	return changed
+}
+
+func backfillProjectRepoStats(cur *ProjectCard, prev *ProjectRepoStats, now time.Time) bool {
+	if prev == nil {
+		return false
+	}
+	if cur.RepoStats == nil {
+		cur.RepoStats = cloneProjectRepoStats(prev, now)
+		return true
+	}
+	changed := false
+	if cur.RepoStats.HasIssues && cur.RepoStats.ClosedIssues == nil && prev.ClosedIssues != nil {
+		v := *prev.ClosedIssues
+		cur.RepoStats.ClosedIssues = &v
+		changed = true
+	}
+	if cur.RepoStats.LastCommitAt == "" && prev.LastCommitAt != "" {
+		cur.RepoStats.LastCommitAt = prev.LastCommitAt
+		cur.RepoStats.LastCommitAge = recomputeAge(prev.LastCommitAt, prev.LastCommitAge, now)
+		changed = true
+	}
+	return changed
+}
+
+func cloneProjectCard(prev ProjectCard, now time.Time) ProjectCard {
+	cp := prev
+	cp.Hosts = slices.Clone(prev.Hosts)
+	cp.RepoStats = cloneProjectRepoStats(prev.RepoStats, now)
+	return cp
+}
+
+func cloneProjectRepoStats(prev *ProjectRepoStats, now time.Time) *ProjectRepoStats {
+	if prev == nil {
+		return nil
+	}
+	cp := *prev
+	if prev.ClosedIssues != nil {
+		v := *prev.ClosedIssues
+		cp.ClosedIssues = &v
+	}
+	cp.LastCommitAge = recomputeAge(cp.LastCommitAt, cp.LastCommitAge, now)
+	return &cp
+}
+
+func parseGeneratedAt(raw string) time.Time {
+	if t, err := time.Parse(time.RFC3339, strings.TrimSpace(raw)); err == nil && !t.IsZero() {
+		return t.UTC()
+	}
+	return time.Now().UTC()
+}
+
+func recomputeAge(isoTimestamp, fallbackAge string, now time.Time) string {
+	trimmed := strings.TrimSpace(isoTimestamp)
+	if trimmed == "" {
+		return fallbackAge
+	}
+	ts, err := time.Parse(time.RFC3339, trimmed)
+	if err != nil || ts.IsZero() {
+		return fallbackAge
+	}
+	return render.FormatCompactAge(ts, now)
 }
 
 func mergeStats(current, fallback *SiteData, report *FallbackReport) {

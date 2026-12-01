@@ -196,6 +196,7 @@ const PALETTES = {
     teal: '#94e2d5',
     green: '#a6e3a1',
     yellow: '#f9e2af',
+    starYellow: '#f9e2af',
     peach: '#fab387',
     red: '#f38ba8',
     pink: '#f5c2e7',
@@ -234,6 +235,7 @@ const PALETTES = {
     teal: '#179299',
     green: '#40a02b',
     yellow: '#df8e1d',
+    starYellow: '#b87300',
     peach: '#fe640b',
     red: '#d20f39',
     pink: '#ea76cb',
@@ -1174,22 +1176,24 @@ function extractCardTopTrumpsModel(deckKey, item, p) {
   if (deckKey === 'projects') {
     const rows = [
       {
-        label: 'STARS',
-        value: `★ ${item.stars_formatted || item.stars || 0}`,
-        valueColor: p.text,
-      },
-      {
-        label: 'UPDATED',
+        label: 'RELEASED',
         value: item.release_age || '—',
         valueColor: item.fresh ? p.freshText : p.subtext,
+      },
+      {
+        label: 'STARS',
+        prefix: '★ ',
+        prefixColor: p.starYellow || p.yellow,
+        value: String(item.stars_formatted || item.stars || 0),
+        valueColor: p.text,
       },
     ];
     return {
       accent,
       topLeft: item.language || item.owner || 'GitHub',
       dotColor: item.language_color || p.mauve,
-      topBadge: item.latest_tag || '',
-      topBadgeFresh: Boolean(item.fresh),
+      topBadge: '',
+      topBadgeFresh: false,
       title: item.name || item.full_name || 'Project',
       desc: item.description || item.full_name || '',
       rows,
@@ -1808,13 +1812,25 @@ function drawCardFaceToCanvas(canvas, deckKey, item, p, artwork, renderScale = T
     ctx.fillText(labelStr, padX + 8, ry + rowH / 2 + 0.5);
     const labelW = ctx.measureText(labelStr).width;
 
-    // Right tabular value
+    // Right tabular value (with optional tinted leading glyph such as ★)
     ctx.font = `600 10.5px ${FONT_MONO}`;
-    ctx.fillStyle = row.valueColor || p.text;
     ctx.textAlign = 'right';
     const maxValW = Math.max(68, rowW - 22 - labelW);
-    const valStr = truncateText(ctx, row.value, maxValW);
-    ctx.fillText(valStr, padX + rowW - 8, ry + rowH / 2 + 0.5);
+    const rightX = padX + rowW - 8;
+    const centerY = ry + rowH / 2 + 0.5;
+    if (row.prefix) {
+      const prefixW = ctx.measureText(row.prefix).width;
+      const valStr = truncateText(ctx, row.value, Math.max(24, maxValW - prefixW));
+      const valW = ctx.measureText(valStr).width;
+      ctx.fillStyle = row.valueColor || p.text;
+      ctx.fillText(valStr, rightX, centerY);
+      ctx.fillStyle = row.prefixColor || row.valueColor || p.text;
+      ctx.fillText(row.prefix, rightX - valW, centerY);
+    } else {
+      ctx.fillStyle = row.valueColor || p.text;
+      const valStr = truncateText(ctx, row.value, maxValW);
+      ctx.fillText(valStr, rightX, centerY);
+    }
   }
 
   ctx.restore(); // End clip
@@ -6916,6 +6932,13 @@ function buildModalHeader(deckKey, item, primaryURL) {
       arrow.setAttribute('aria-hidden', 'true');
       titleLink.appendChild(arrow);
       h2.appendChild(titleLink);
+    } else if (deckKey === 'projects') {
+      const titleLink = linkEl(primaryURL, 'modal-title-link');
+      titleLink.appendChild(document.createTextNode(`${titleText} `));
+      const arrow = el('span', 'modal-title-arrow modal-title-arrow--ext', '↗');
+      arrow.setAttribute('aria-hidden', 'true');
+      titleLink.appendChild(arrow);
+      h2.appendChild(titleLink);
     } else {
       h2.appendChild(linkEl(primaryURL, 'modal-title-link', titleText));
     }
@@ -6927,7 +6950,12 @@ function buildModalHeader(deckKey, item, primaryURL) {
   if (deckKey === 'projects') {
     if (item.full_name) {
       if (item.repo_url && isSafeURL(item.repo_url)) {
-        titleCol.appendChild(linkEl(item.repo_url, 'modal-eyebrow-link', item.full_name));
+        const repoLink = linkEl(item.repo_url, 'modal-eyebrow-link');
+        repoLink.appendChild(document.createTextNode(`${item.full_name} `));
+        const repoArrow = el('span', 'modal-eyebrow-arrow', '↗');
+        repoArrow.setAttribute('aria-hidden', 'true');
+        repoLink.appendChild(repoArrow);
+        titleCol.appendChild(repoLink);
       } else {
         titleCol.appendChild(el('p', 'modal-eyebrow', item.full_name));
       }
@@ -6983,6 +7011,121 @@ function buildModalHeader(deckKey, item, primaryURL) {
   titleGroup.appendChild(titleCol);
   header.appendChild(titleGroup);
   return header;
+}
+
+function formatProjectStatInt(n) {
+  return Number(n).toLocaleString('en-US');
+}
+
+function buildProjectTrumpsTable(item) {
+  const wrap = el('div', 'project-trumps-wrap');
+  const table = el('table', 'project-trumps-table');
+  const tbody = document.createElement('tbody');
+  const rs = item && item.repo_stats ? item.repo_stats : null;
+
+  const appendRow = (label, buildValue, extraClass) => {
+    const tr = document.createElement('tr');
+    const th = el('th', 'project-trumps-label', label);
+    th.scope = 'row';
+    const td = el('td', `project-trumps-value${extraClass ? ` ${extraClass}` : ''}`);
+    if (typeof buildValue === 'function') {
+      buildValue(td);
+    } else {
+      td.textContent = String(buildValue);
+    }
+    tr.appendChild(th);
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+  };
+
+  // 1. Language
+  if (item.language) {
+    appendRow('Language', (td) => {
+      const span = el('span', 'project-trumps-lang');
+      const dot = el('span', 'lang-dot');
+      dot.style.backgroundColor = item.language_color || 'var(--mauve)';
+      dot.setAttribute('aria-hidden', 'true');
+      span.appendChild(dot);
+      span.appendChild(document.createTextNode(item.language));
+      td.appendChild(span);
+    });
+  } else {
+    appendRow('Language', '—', 'is-muted');
+  }
+
+  // 2. Version
+  if (item.latest_tag) {
+    if (item.release_url && isSafeURL(item.release_url)) {
+      appendRow('Version', (td) => {
+        td.appendChild(linkEl(item.release_url, 'project-trumps-link', item.latest_tag));
+      });
+    } else {
+      appendRow('Version', item.latest_tag);
+    }
+  } else {
+    appendRow('Version', '—', 'is-muted');
+  }
+
+  // 3. Last release
+  if (item.release_age) {
+    appendRow('Last release', item.release_age, item.fresh ? 'is-fresh' : '');
+  } else {
+    appendRow('Last release', '—', 'is-muted');
+  }
+
+  // 4. Last commit
+  if (rs && rs.last_commit_age) {
+    appendRow('Last commit', rs.last_commit_age);
+  } else {
+    appendRow('Last commit', '—', 'is-muted');
+  }
+
+  // 5. Commits
+  if (rs && typeof rs.commits === 'number') {
+    appendRow('Commits', formatProjectStatInt(rs.commits));
+  } else {
+    appendRow('Commits', '—', 'is-muted');
+  }
+
+  // 6. Issues
+  if (!rs) {
+    appendRow('Issues', '—', 'is-muted');
+  } else if (rs.has_issues === false) {
+    appendRow('Issues', 'Disabled', 'is-muted');
+  } else if (typeof rs.closed_issues === 'number') {
+    appendRow('Issues', `${formatProjectStatInt(rs.open_issues)} open · ${formatProjectStatInt(rs.closed_issues)} closed`);
+  } else if (typeof rs.open_issues === 'number') {
+    appendRow('Issues', `${formatProjectStatInt(rs.open_issues)} open`);
+  } else {
+    appendRow('Issues', '—', 'is-muted');
+  }
+
+  // 7. Pull requests
+  if (rs && typeof rs.open_prs === 'number' && typeof rs.closed_prs === 'number') {
+    appendRow('Pull requests', `${formatProjectStatInt(rs.open_prs)} open · ${formatProjectStatInt(rs.closed_prs)} closed`);
+  } else {
+    appendRow('Pull requests', '—', 'is-muted');
+  }
+
+  // 8. Contributors
+  if (rs && typeof rs.contributors === 'number') {
+    appendRow('Contributors', formatProjectStatInt(rs.contributors));
+  } else {
+    appendRow('Contributors', '—', 'is-muted');
+  }
+
+  // 9. Stars
+  const starsText = item.stars_formatted || formatProjectStatInt(item.stars || 0);
+  appendRow('Stars', (td) => {
+    const star = el('span', 'project-trumps-star', '★');
+    star.setAttribute('aria-hidden', 'true');
+    td.appendChild(star);
+    td.appendChild(document.createTextNode(starsText));
+  });
+
+  table.appendChild(tbody);
+  wrap.appendChild(table);
+  return wrap;
 }
 
 function buildModalContent(deckKey, item) {
@@ -7044,52 +7187,16 @@ function buildModalContent(deckKey, item) {
     );
     scroll.appendChild(explainer);
   } else if (deckKey === 'projects') {
+    scroll.classList.add('flip-back-scroll--projects');
     if (item.description) {
       scroll.appendChild(el('p', 'modal-desc', item.description));
     }
 
-    const stats = el('div', 'detail-stats');
-    const starText = `★ ${item.stars_formatted || item.stars || 0} stars`;
-    if (item.repo_url && isSafeURL(item.repo_url)) {
-      stats.appendChild(linkEl(item.repo_url, 'detail-stat', starText));
-    } else {
-      stats.appendChild(el('span', 'detail-stat', starText));
-    }
+    scroll.appendChild(buildProjectTrumpsTable(item));
 
-    if (item.language) {
-      const langChip = el('span', 'detail-stat');
-      const dot = el('span', 'lang-dot');
-      dot.style.backgroundColor = item.language_color || 'var(--mauve)';
-      langChip.appendChild(dot);
-      langChip.appendChild(document.createTextNode(item.language));
-      stats.appendChild(langChip);
-    }
-
-    if (item.latest_tag) {
-      const relLabel = item.latest_tag + (item.release_age ? ` · ${item.release_age}` : '');
-      const cls = `detail-stat${item.fresh ? ' is-fresh' : ''}`;
-      if (item.release_url && isSafeURL(item.release_url)) {
-        stats.appendChild(linkEl(item.release_url, cls, `Release ${relLabel}`));
-      } else {
-        stats.appendChild(el('span', cls, `Release ${relLabel}`));
-      }
-    }
-    scroll.appendChild(stats);
-
-    const actions = el('div', 'detail-actions');
-    const hasHomepage = Boolean(item.homepage && isSafeURL(item.homepage) && item.homepage !== item.repo_url);
-    if (hasHomepage) {
-      actions.appendChild(actionLinkWithIcon(item.homepage, 'action-btn is-primary', 'globe', 'Homepage'));
-    }
-    if (item.repo_url && isSafeURL(item.repo_url)) {
-      actions.appendChild(actionLinkWithIcon(item.repo_url, `action-btn${hasHomepage ? '' : ' is-primary'}`, 'github', 'GitHub'));
-    }
     const releasesURL = (item.release_url && isSafeURL(item.release_url))
       ? item.release_url
       : (item.repo_url && isSafeURL(item.repo_url) ? `${item.repo_url.replace(/\/$/, '')}/releases` : '');
-    if (actions.childElementCount > 0) {
-      scroll.appendChild(actions);
-    }
 
     const hasHosts = Boolean(item.hosts && item.hosts.length > 0);
     if (hasHosts || releasesURL) {

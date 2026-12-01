@@ -83,22 +83,24 @@ type PackageHost struct {
 
 // Project holds merged Haberdasher and GitHub metadata for one curated project.
 type Project struct {
-	FullName      string
-	Owner         string
-	Name          string
-	Slug          string
-	Description   string
-	Homepage      string
-	RepoURL       string
-	Language      string
-	Stars         int
-	LatestTag     string
-	ReleaseURL    string
-	PublishedAt   time.Time
-	Hosts         []string
-	LogoSVG       string
-	LogoDataURI   string
-	defaultBranch string
+	FullName        string
+	Owner           string
+	Name            string
+	Slug            string
+	Description     string
+	Homepage        string
+	RepoURL         string
+	Language        string
+	Stars           int
+	OpenIssuesCount int
+	HasIssues       bool
+	LatestTag       string
+	ReleaseURL      string
+	PublishedAt     time.Time
+	Hosts           []string
+	LogoSVG         string
+	LogoDataURI     string
+	defaultBranch   string
 }
 
 // ExtraProject defines a non-Haberdasher repository or override merged into the project list.
@@ -299,16 +301,18 @@ func (f *Fetcher) Fetch(ctx context.Context, opts Options) (*Catalogue, error) {
 		}
 
 		proj := Project{
-			FullName:    resolvedFull,
-			Owner:       meta.Owner,
-			Name:        ProjectTitle(repoName),
-			Slug:        slugify(repoName),
-			Description: meta.Description,
-			Homepage:    homepage,
-			RepoURL:     meta.HTMLURL,
-			Language:    meta.Language,
-			Stars:       meta.Stars,
-			Hosts:       slices.Clone(repoHosts[key]),
+			FullName:        resolvedFull,
+			Owner:           meta.Owner,
+			Name:            ProjectTitle(repoName),
+			Slug:            slugify(repoName),
+			Description:     meta.Description,
+			Homepage:        homepage,
+			RepoURL:         meta.HTMLURL,
+			Language:        meta.Language,
+			Stars:           meta.Stars,
+			OpenIssuesCount: meta.OpenIssuesCount,
+			HasIssues:       meta.HasIssues,
+			Hosts:           slices.Clone(repoHosts[key]),
 		}
 		if meta.LatestRelease != nil {
 			proj.LatestTag = meta.LatestRelease.TagName
@@ -458,16 +462,18 @@ func (f *Fetcher) buildExtraProject(
 	}
 
 	proj := Project{
-		FullName:      resolvedFull,
-		Owner:         owner,
-		Name:          ProjectTitle(repoName),
-		Slug:          slugify(repoName),
-		Description:   description,
-		Homepage:      homepage,
-		RepoURL:       meta.HTMLURL,
-		Language:      language,
-		Stars:         meta.Stars,
-		defaultBranch: branch,
+		FullName:        resolvedFull,
+		Owner:           owner,
+		Name:            ProjectTitle(repoName),
+		Slug:            slugify(repoName),
+		Description:     description,
+		Homepage:        homepage,
+		RepoURL:         meta.HTMLURL,
+		Language:        language,
+		Stars:           meta.Stars,
+		OpenIssuesCount: meta.OpenIssuesCount,
+		HasIssues:       meta.HasIssues,
+		defaultBranch:   branch,
 	}
 	if meta.LatestRelease != nil {
 		proj.LatestTag = meta.LatestRelease.TagName

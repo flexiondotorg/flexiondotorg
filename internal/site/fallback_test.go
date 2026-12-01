@@ -423,3 +423,112 @@ func TestMergeFallbackBackfillsYouTubeVideoDurations(t *testing.T) {
 		}
 	}
 }
+
+func TestMergeFallbackBackfillsProjectRepoStats(t *testing.T) {
+	t.Parallel()
+
+	closed78 := 78
+	closedZero := 0
+	fallback := &SiteData{
+		GeneratedAt: "2026-11-20T12:00:00Z",
+		Projects: []ProjectCard{
+			{
+				ID:       "quickemu",
+				FullName: "quickemu-project/quickemu",
+				Name:     "Quickemu",
+				Slug:     "quickemu",
+				Stars:    16826,
+				RepoStats: &ProjectRepoStats{
+					Commits:       2336,
+					LastCommitAt:  "2026-11-18T12:00:00Z",
+					LastCommitAge: "2d ago",
+					HasIssues:     true,
+					OpenIssues:    40,
+					ClosedIssues:  &closed78,
+					OpenPRs:       12,
+					ClosedPRs:     410,
+					Contributors:  151,
+				},
+			},
+			{
+				ID:       "tailor",
+				FullName: "wimpysworld/tailor",
+				Name:     "Tailor",
+				Slug:     "tailor",
+				Stars:    250,
+				RepoStats: &ProjectRepoStats{
+					Commits:       140,
+					LastCommitAt:  "2026-11-19T12:00:00Z",
+					LastCommitAge: "1d ago",
+					HasIssues:     true,
+					OpenIssues:    3,
+					ClosedIssues:  &closedZero,
+					OpenPRs:       1,
+					ClosedPRs:     20,
+					Contributors:  4,
+				},
+			},
+		},
+	}
+
+	// Simulate an unauthenticated build (quickemu RepoStats == nil) and a
+	// partially rate-limited build (tailor has RepoStats with ClosedIssues == nil).
+	current := &SiteData{
+		GeneratedAt: "2026-11-24T12:00:00Z",
+		Projects: []ProjectCard{
+			{
+				ID:       "quickemu",
+				FullName: "quickemu-project/quickemu",
+				Name:     "Quickemu",
+				Slug:     "quickemu",
+				Stars:    16900,
+			},
+			{
+				ID:       "tailor",
+				FullName: "wimpysworld/tailor",
+				Name:     "Tailor",
+				Slug:     "tailor",
+				Stars:    260,
+				RepoStats: &ProjectRepoStats{
+					Commits:       145,
+					LastCommitAt:  "2026-11-23T12:00:00Z",
+					LastCommitAge: "1d ago",
+					HasIssues:     true,
+					OpenIssues:    2,
+					ClosedIssues:  nil,
+					OpenPRs:       0,
+					ClosedPRs:     22,
+					Contributors:  4,
+				},
+			},
+		},
+	}
+
+	report := MergeFallback(current, fallback, nil)
+	if !report.Used() || report.ProjectsEnriched != 2 {
+		t.Fatalf("unexpected fallback report: %+v", report)
+	}
+
+	qe := current.Projects[0].RepoStats
+	if qe == nil {
+		t.Fatal("expected quickemu RepoStats backfilled from fallback")
+	}
+	if qe.Commits != 2336 || qe.OpenIssues != 40 || qe.ClosedIssues == nil || *qe.ClosedIssues != 78 || qe.Contributors != 151 {
+		t.Errorf("unexpected quickemu backfilled RepoStats: %+v", qe)
+	}
+	// LastCommitAt 2026-11-18T12:00:00Z vs current GeneratedAt 2026-11-24T12:00:00Z = 6d ago.
+	if qe.LastCommitAge != "6d ago" {
+		t.Errorf("quickemu LastCommitAge = %q, want 6d ago", qe.LastCommitAge)
+	}
+
+	tl := current.Projects[1].RepoStats
+	if tl == nil {
+		t.Fatal("expected tailor RepoStats present")
+	}
+	if tl.Commits != 145 || tl.OpenIssues != 2 || tl.ClosedPRs != 22 {
+		t.Errorf("live tailor RepoStats overwritten: %+v", tl)
+	}
+	if tl.ClosedIssues == nil || *tl.ClosedIssues != 0 {
+		t.Errorf("expected tailor nil ClosedIssues backfilled to 0, got %v", tl.ClosedIssues)
+	}
+}

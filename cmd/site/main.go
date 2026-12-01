@@ -24,10 +24,11 @@ import (
 var version = "dev"
 
 const (
-	defaultRunTimeout   = 2 * time.Minute
-	defaultHTTPTimeout  = 30 * time.Second
-	siteBlogMaxItems    = 10
-	siteYouTubeMaxItems = 5
+	defaultRunTimeout    = 2 * time.Minute
+	defaultHTTPTimeout   = 30 * time.Second
+	siteBlogMaxItems     = 10
+	siteYouTubeMaxItems  = 5
+	repoStatsConcurrency = 4
 )
 
 type cliOptions struct {
@@ -117,6 +118,16 @@ func run(ctx context.Context, args []string, deps runtimeDeps) error {
 	catalogue := fetchHaberdasher(ctx, cfg, deps.httpClient, ghClient, deps.haberdasherHostBaseFn, deps.stderr)
 	extraRepos := projectFullNames(catalogue, cfg.Projects)
 
+	var repoStats map[string]gh.RepoStats
+	if catalogue != nil && len(catalogue.Projects) > 0 {
+		if strings.TrimSpace(ghClient.Token) != "" {
+			logProgress("fetching per-repository GitHub stats for %d projects...", len(catalogue.Projects))
+			repoStats = fetchProjectRepoStats(ctx, ghClient, catalogue.Projects, deps.stderr)
+		} else {
+			logProgress("skipping per-repository GitHub stats (GITHUB_TOKEN not set)")
+		}
+	}
+
 	logProgress("fetching GitHub profile, stats, and sponsors...")
 	ghProfile := fetchGitHubProfile(ctx, cfg, ghClient, extraRepos, deps.stderr)
 
@@ -132,6 +143,7 @@ func run(ctx context.Context, args []string, deps runtimeDeps) error {
 		Config:      cfg,
 		AssetRoot:   filepath.Dir(filepath.Clean(opts.configPath)),
 		Catalogue:   catalogue,
+		RepoStats:   repoStats,
 		GitHub:      ghProfile,
 		Discord:     discordStatus,
 		Social:      socialProfiles,
@@ -308,6 +320,33 @@ func projectFullNames(cat *haberdasher.Catalogue, configured []config.ProjectCon
 		add(p.Repo)
 	}
 	return repos
+}
+
+func fetchProjectRepoStats(
+	ctx context.Context,
+	ghClient *gh.Client,
+	projects []haberdasher.Project,
+	stderr io.Writer,
+) map[string]gh.RepoStats {
+	if ghClient == nil || len(projects) == 0 {
+		return nil
+	}
+	reqs := make([]gh.RepoStatsRequest, 0, len(projects))
+	for _, p := range projects {
+		if strings.TrimSpace(p.FullName) == "" {
+			continue
+		}
+		reqs = append(reqs, gh.RepoStatsRequest{
+			FullName:        p.FullName,
+			OpenIssuesCount: p.OpenIssuesCount,
+			HasIssues:       p.HasIssues,
+		})
+	}
+	stats, errs := ghClient.FetchRepoStatsBatch(ctx, reqs, repoStatsConcurrency)
+	for _, err := range errs {
+		fmt.Fprintf(stderr, "warning: repo stats fetch failed: %v\n", err)
+	}
+	return stats
 }
 
 func fetchGitHubProfile(

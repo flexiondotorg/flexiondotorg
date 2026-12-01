@@ -27,6 +27,7 @@ type Input struct {
 	Config      *config.Config
 	AssetRoot   string
 	Catalogue   *haberdasher.Catalogue
+	RepoStats   map[string]gh.RepoStats
 	GitHub      *gh.ProfileData
 	Discord     discord.Status
 	Social      map[string]SocialProfile
@@ -101,30 +102,45 @@ type ProjectHostRef struct {
 	URL  string `json:"url"`
 }
 
+// ProjectRepoStats holds per-repository commit, issue, pull request, and
+// contributor metrics displayed on the rear of Projects cards.
+type ProjectRepoStats struct {
+	Commits       int    `json:"commits"`
+	LastCommitAt  string `json:"last_commit_at,omitempty"`
+	LastCommitAge string `json:"last_commit_age,omitempty"`
+	HasIssues     bool   `json:"has_issues"`
+	OpenIssues    int    `json:"open_issues"`
+	ClosedIssues  *int   `json:"closed_issues,omitempty"`
+	OpenPRs       int    `json:"open_prs"`
+	ClosedPRs     int    `json:"closed_prs"`
+	Contributors  int    `json:"contributors"`
+}
+
 // ProjectCard represents one card in the Projects deck.
 type ProjectCard struct {
-	ID             string           `json:"id"`
-	FullName       string           `json:"full_name"`
-	Owner          string           `json:"owner"`
-	Name           string           `json:"name"`
-	Slug           string           `json:"slug"`
-	Description    string           `json:"description"`
-	Language       string           `json:"language"`
-	LanguageColor  string           `json:"language_color"`
-	Stars          int              `json:"stars"`
-	StarsFormatted string           `json:"stars_formatted"`
-	StarsCompact   string           `json:"stars_compact"`
-	LatestTag      string           `json:"latest_tag"`
-	ReleaseURL     string           `json:"release_url"`
-	PublishedAt    string           `json:"published_at,omitempty"`
-	PublishedUnix  int64            `json:"published_unix"`
-	ReleaseAge     string           `json:"release_age"`
-	Fresh          bool             `json:"fresh"`
-	Homepage       string           `json:"homepage"`
-	RepoURL        string           `json:"repo_url"`
-	LogoSVG        string           `json:"logo_svg,omitempty"`
-	LogoDataURI    string           `json:"logo_data_uri,omitempty"`
-	Hosts          []ProjectHostRef `json:"hosts"`
+	ID             string            `json:"id"`
+	FullName       string            `json:"full_name"`
+	Owner          string            `json:"owner"`
+	Name           string            `json:"name"`
+	Slug           string            `json:"slug"`
+	Description    string            `json:"description"`
+	Language       string            `json:"language"`
+	LanguageColor  string            `json:"language_color"`
+	Stars          int               `json:"stars"`
+	StarsFormatted string            `json:"stars_formatted"`
+	StarsCompact   string            `json:"stars_compact"`
+	LatestTag      string            `json:"latest_tag"`
+	ReleaseURL     string            `json:"release_url"`
+	PublishedAt    string            `json:"published_at,omitempty"`
+	PublishedUnix  int64             `json:"published_unix"`
+	ReleaseAge     string            `json:"release_age"`
+	Fresh          bool              `json:"fresh"`
+	Homepage       string            `json:"homepage"`
+	RepoURL        string            `json:"repo_url"`
+	LogoSVG        string            `json:"logo_svg,omitempty"`
+	LogoDataURI    string            `json:"logo_data_uri,omitempty"`
+	Hosts          []ProjectHostRef  `json:"hosts"`
+	RepoStats      *ProjectRepoStats `json:"repo_stats,omitempty"`
 }
 
 // PackageEntry represents a single published package listed on a Haberdasher host.

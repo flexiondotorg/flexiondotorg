@@ -55,7 +55,7 @@ func Build(in Input) (*SiteData, error) {
 
 	hostLogos := make(map[string]string)
 	packages := buildPackages(in.Catalogue, hostLogos)
-	projects := buildProjects(in.Catalogue, now)
+	projects := buildProjects(in.Catalogue, in.RepoStats, now)
 	links := buildLinks(cfg, in.AssetRoot, in.GitHub, in.Discord, in.Social, in.Podcast, now)
 	media := buildMedia(cfg, in.Podcast, in.YouTube, now)
 	blog := buildBlog(cfg, in.Blog, now)
@@ -152,11 +152,12 @@ func buildStats(ghData *gh.ProfileData, disc discord.Status, projectCount, hostC
 	return stats
 }
 
-func buildProjects(cat *haberdasher.Catalogue, now time.Time) []ProjectCard {
+func buildProjects(cat *haberdasher.Catalogue, repoStats map[string]gh.RepoStats, now time.Time) []ProjectCard {
 	if cat == nil || len(cat.Projects) == 0 {
 		return []ProjectCard{}
 	}
 
+	statsByRepo := normalizeRepoStatsMap(repoStats)
 	cards := make([]ProjectCard, 0, len(cat.Projects))
 	seen := make(map[string]int, len(cat.Projects))
 
@@ -203,6 +204,11 @@ func buildProjects(cat *haberdasher.Catalogue, now time.Time) []ProjectCard {
 			repoURL = "https://github.com/" + proj.FullName
 		}
 
+		var projectRepoStats *ProjectRepoStats
+		if st, ok := statsByRepo[strings.ToLower(strings.TrimSpace(proj.FullName))]; ok {
+			projectRepoStats = buildProjectRepoStats(st, now)
+		}
+
 		cards = append(cards, ProjectCard{
 			ID:             id,
 			FullName:       proj.FullName,
@@ -226,9 +232,46 @@ func buildProjects(cat *haberdasher.Catalogue, now time.Time) []ProjectCard {
 			LogoSVG:        logoSVG,
 			LogoDataURI:    logoDataURI,
 			Hosts:          hosts,
+			RepoStats:      projectRepoStats,
 		})
 	}
 	return cards
+}
+
+func normalizeRepoStatsMap(in map[string]gh.RepoStats) map[string]gh.RepoStats {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make(map[string]gh.RepoStats, len(in))
+	for k, v := range in {
+		if norm := strings.ToLower(strings.TrimSpace(k)); norm != "" {
+			out[norm] = v
+		}
+	}
+	return out
+}
+
+func buildProjectRepoStats(st gh.RepoStats, now time.Time) *ProjectRepoStats {
+	lastCommitISO := ""
+	if !st.LastCommitAt.IsZero() {
+		lastCommitISO = st.LastCommitAt.UTC().Format(time.RFC3339)
+	}
+	var closedIssues *int
+	if st.ClosedIssues != nil {
+		v := *st.ClosedIssues
+		closedIssues = &v
+	}
+	return &ProjectRepoStats{
+		Commits:       st.Commits,
+		LastCommitAt:  lastCommitISO,
+		LastCommitAge: render.FormatCompactAge(st.LastCommitAt, now),
+		HasIssues:     st.HasIssues,
+		OpenIssues:    st.OpenIssues,
+		ClosedIssues:  closedIssues,
+		OpenPRs:       st.OpenPRs,
+		ClosedPRs:     st.ClosedPRs,
+		Contributors:  st.Contributors,
+	}
 }
 
 func buildPackages(cat *haberdasher.Catalogue, hostLogos map[string]string) []PackageHostCard {

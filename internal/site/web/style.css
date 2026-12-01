@@ -34,6 +34,7 @@
   --link-text: #89b4fa;
   --fresh-text: #a6e3a1;
   --warn-text: #f9e2af;
+  --star-yellow: #f9e2af;
   --info-text: #74c7ec;
   --btn-active-bg: #cba6f7;
   --btn-active-fg: #11111b;
@@ -90,6 +91,7 @@
   --link-text: #1752c8;
   --fresh-text: #2a6f1d;
   --warn-text: #8f5900;
+  --star-yellow: #b87300;
   --info-text: #0e6c7d;
   --btn-active-bg: #8839ef;
   --btn-active-fg: #eff1f5;
@@ -2029,6 +2031,22 @@ button {
   transform: translateX(3px);
 }
 
+.modal-title-link:hover .modal-title-arrow--ext,
+.modal-title-link:focus-visible .modal-title-arrow--ext {
+  transform: translate(2px, -2px);
+}
+
+.modal-eyebrow-arrow {
+  display: inline-block;
+  margin-left: 0.06em;
+  transition: transform 140ms ease;
+}
+
+.modal-eyebrow-link:hover .modal-eyebrow-arrow,
+.modal-eyebrow-link:focus-visible .modal-eyebrow-arrow {
+  transform: translate(2px, -2px);
+}
+
 .modal-eyebrow-row {
   margin: 4px 0 0;
   display: flex;
@@ -2284,6 +2302,149 @@ a.detail-stat.is-fresh:hover {
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--subtext);
+}
+
+/* Projects back face: compact Top Trumps stats table & vertical rhythm */
+.flip-back-scroll--projects {
+  padding: 15px 18px 16px;
+  gap: 11px;
+}
+
+.flip-back-scroll--projects .modal-art {
+  width: 46px;
+  height: 46px;
+}
+
+.flip-back-scroll--projects .modal-art svg,
+.flip-back-scroll--projects .modal-art img {
+  width: 46px;
+  height: 46px;
+}
+
+.flip-back-scroll--projects .modal-title {
+  font-size: 1.18rem;
+}
+
+.flip-back-scroll--projects .modal-desc {
+  font-size: 0.88rem;
+  line-height: 1.44;
+}
+
+.project-trumps-wrap {
+  border: 1.5px solid var(--surface1);
+  border-radius: 11px;
+  background: var(--mantle);
+  overflow: hidden;
+  flex: none;
+}
+
+.project-trumps-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
+}
+
+.project-trumps-table tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--surface0) 36%, transparent);
+}
+
+.project-trumps-table tbody tr + tr {
+  border-top: 1px solid color-mix(in srgb, var(--surface1) 52%, transparent);
+}
+
+.project-trumps-label,
+.project-trumps-value {
+  height: 24px;
+  padding: 3px 11px;
+  line-height: 1.2;
+  vertical-align: middle;
+}
+
+.project-trumps-label {
+  text-align: left;
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--subtext);
+  white-space: nowrap;
+}
+
+.project-trumps-value {
+  text-align: right;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.77rem;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.project-trumps-value.is-fresh {
+  color: var(--fresh-text);
+}
+
+.project-trumps-value.is-muted {
+  color: var(--muted-text);
+  font-weight: 500;
+}
+
+.project-trumps-lang {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.project-trumps-link {
+  color: var(--link-text);
+  text-decoration: none;
+}
+
+.project-trumps-link:hover,
+.project-trumps-link:focus-visible {
+  color: var(--accent-text);
+  text-decoration: underline;
+}
+
+.project-trumps-star {
+  color: var(--star-yellow);
+  margin-right: 4px;
+}
+
+.flip-back-scroll--projects .detail-section {
+  gap: 7px;
+}
+
+.flip-back-scroll--projects .detail-section-title {
+  font-size: 0.74rem;
+}
+
+.flip-back-scroll--projects .host-tile-grid {
+  gap: 7px;
+}
+
+.flip-back-scroll--projects .host-tile {
+  padding: 7px 9px;
+  gap: 8px;
+  border-radius: 10px;
+}
+
+.flip-back-scroll--projects .host-tile-logo {
+  width: 24px;
+  height: 24px;
+}
+
+.flip-back-scroll--projects .host-tile-logo svg {
+  width: 22px;
+  height: 22px;
+}
+
+.flip-back-scroll--projects .host-tile-name {
+  font-size: 0.8rem;
+}
+
+.flip-back-scroll--projects .host-tile-sub {
+  font-size: 0.7rem;
 }
 
 /* Haberdasher host tiles inside Project back face (2-column portrait grid) */
@@ -2809,6 +2970,71 @@ a.detail-stat.is-fresh:hover {
   color: var(--link-text);
 }
 
+@media (max-height: 760px) {
+  .flip-back-scroll--projects {
+    padding: 12px 15px 13px;
+    gap: 8px;
+  }
+
+  .flip-back-scroll--projects .modal-art {
+    width: 40px;
+    height: 40px;
+  }
+
+  .flip-back-scroll--projects .modal-art svg,
+  .flip-back-scroll--projects .modal-art img {
+    width: 40px;
+    height: 40px;
+  }
+
+  .flip-back-scroll--projects .modal-title {
+    font-size: 1.1rem;
+  }
+
+  .flip-back-scroll--projects .modal-desc {
+    font-size: 0.84rem;
+    line-height: 1.38;
+  }
+
+  .project-trumps-label,
+  .project-trumps-value {
+    height: 22px;
+    padding: 2px 10px;
+    font-size: 0.74rem;
+  }
+
+  .flip-back-scroll--projects .detail-section {
+    gap: 5px;
+  }
+
+  .flip-back-scroll--projects .host-tile-grid {
+    gap: 6px;
+  }
+
+  .flip-back-scroll--projects .host-tile {
+    padding: 5px 8px;
+    gap: 7px;
+  }
+
+  .flip-back-scroll--projects .host-tile-logo {
+    width: 22px;
+    height: 22px;
+  }
+
+  .flip-back-scroll--projects .host-tile-logo svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .flip-back-scroll--projects .host-tile-name {
+    font-size: 0.77rem;
+  }
+
+  .flip-back-scroll--projects .host-tile-sub {
+    font-size: 0.68rem;
+  }
+}
+
 @media (max-height: 680px) {
   .flip-back-scroll--media,
   .flip-back-scroll--blog {
@@ -3033,6 +3259,7 @@ a.detail-stat.is-fresh:hover {
   .theme-opt,
   .modal-art-link,
   .modal-title-arrow,
+  .modal-eyebrow-arrow,
   .modal-close,
   .blog-modal-tag,
   .detail-stat,
@@ -3058,6 +3285,10 @@ a.detail-stat.is-fresh:hover {
   .modal-art-link:hover,
   .modal-title-link:hover .modal-title-arrow,
   .modal-title-link:focus-visible .modal-title-arrow,
+  .modal-title-link:hover .modal-title-arrow--ext,
+  .modal-title-link:focus-visible .modal-title-arrow--ext,
+  .modal-eyebrow-link:hover .modal-eyebrow-arrow,
+  .modal-eyebrow-link:focus-visible .modal-eyebrow-arrow,
   .host-tile:hover,
   .subscribe-tile:hover,
   .player-play-btn:hover,

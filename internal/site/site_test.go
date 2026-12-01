@@ -1057,3 +1057,84 @@ feeds:
 		t.Errorf("yt3 leaked boilerplate into Notes or Summary")
 	}
 }
+
+func TestBuildPopulatesProjectRepoStats(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
+	cfg, err := config.Parse([]byte(`
+profile:
+  name: "Martin Wimpress"
+site:
+  title: "Martin Wimpress"
+`))
+	if err != nil {
+		t.Fatalf("config.Parse: %v", err)
+	}
+
+	closedCount := 0
+	data, err := Build(Input{
+		Config: cfg,
+		Catalogue: &haberdasher.Catalogue{
+			Projects: []haberdasher.Project{
+				{
+					FullName: "wimpysworld/deb-get",
+					Owner:    "wimpysworld",
+					Name:     "deb-get",
+					Slug:     "deb-get",
+					Language: "Shell",
+					Stars:    4200,
+				},
+				{
+					FullName: "wimpysworld/unfetched",
+					Owner:    "wimpysworld",
+					Name:     "unfetched",
+					Slug:     "unfetched",
+					Language: "Go",
+					Stars:    10,
+				},
+			},
+		},
+		RepoStats: map[string]gh.RepoStats{
+			"WimpysWorld/deb-get": {
+				Commits:      512,
+				LastCommitAt: now.Add(-48 * time.Hour),
+				HasIssues:    true,
+				OpenIssues:   9,
+				ClosedIssues: &closedCount,
+				OpenPRs:      2,
+				ClosedPRs:    44,
+				Contributors: 17,
+			},
+		},
+		GeneratedAt: now,
+	})
+	if err != nil {
+		t.Fatalf("Build error: %v", err)
+	}
+	if len(data.Projects) != 2 {
+		t.Fatalf("len(Projects) = %d, want 2", len(data.Projects))
+	}
+
+	rs := data.Projects[0].RepoStats
+	if rs == nil {
+		t.Fatal("expected deb-get RepoStats populated")
+	}
+	if rs.Commits != 512 || rs.LastCommitAge != "2d ago" || !rs.HasIssues || rs.OpenIssues != 9 || rs.OpenPRs != 2 || rs.ClosedPRs != 44 || rs.Contributors != 17 {
+		t.Errorf("unexpected deb-get RepoStats: %+v", rs)
+	}
+	if rs.ClosedIssues == nil || *rs.ClosedIssues != 0 {
+		t.Errorf("expected explicit zero ClosedIssues pointer, got %v", rs.ClosedIssues)
+	}
+	if data.Projects[1].RepoStats != nil {
+		t.Errorf("expected unfetched RepoStats nil, got %+v", data.Projects[1].RepoStats)
+	}
+
+	raw, err := json.Marshal(data.Projects)
+	if err != nil {
+		t.Fatalf("json.Marshal: %v", err)
+	}
+	if !strings.Contains(string(raw), `"closed_issues":0`) {
+		t.Errorf("expected explicit closed_issues:0 in JSON, got: %s", string(raw))
+	}
+}
