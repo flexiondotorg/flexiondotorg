@@ -178,7 +178,6 @@ type ProfileOptions struct {
 	ContributionsWindowDays int
 	FallbackSponsors        []Sponsor
 	ExtraReleaseRepos       []string
-	ExcludeOwners           []string
 }
 
 type apiUser struct {
@@ -1250,7 +1249,11 @@ func (c *Client) FetchProfile(
 		return nil, err
 	}
 
-	contributions, err := c.FetchRecentContributions(ctx, username, opts.ExcludeOwners, windowDays, maxItems)
+	excludeOwners := make([]string, 0, 1+len(opts.Orgs))
+	excludeOwners = append(excludeOwners, username)
+	excludeOwners = append(excludeOwners, opts.Orgs...)
+
+	contributions, err := c.FetchRecentContributions(ctx, username, excludeOwners, windowDays, maxItems)
 	if err != nil {
 		return nil, err
 	}

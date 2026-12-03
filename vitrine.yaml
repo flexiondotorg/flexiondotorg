@@ -45,14 +45,6 @@ github:
     - "quickemu-project"
     - "ubuntu-mate"
     - "wimpysworld"
-  exclude_owners:
-    - "flexiondotorg"
-    - "linuxmatters"
-    - "noughtylinux"
-    - "Oval-Tutu"
-    - "quickemu-project"
-    - "ubuntu-mate"
-    - "wimpysworld"
   max_items: 5
   contributions_window_days: 365
   sponsors_url: "https://github.com/sponsors/flexiondotorg"

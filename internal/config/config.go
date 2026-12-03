@@ -165,7 +165,6 @@ type SponsorConfig struct {
 type GitHubConfig struct {
 	Username                string          `yaml:"username"`
 	Orgs                    []string        `yaml:"orgs"`
-	ExcludeOwners           []string        `yaml:"exclude_owners"`
 	MaxItems                int             `yaml:"max_items"`
 	ContributionsWindowDays int             `yaml:"contributions_window_days"`
 	SponsorsURL             string          `yaml:"sponsors_url"`
@@ -525,15 +524,6 @@ func (c *Config) applyGitHubDefaultsAndValidate() error {
 		c.GitHub.ContributionsWindowDays = defaultContributionsWindowDays
 	}
 	c.GitHub.Username = strings.TrimSpace(c.GitHub.Username)
-	if len(c.GitHub.ExcludeOwners) > 0 {
-		cleaned := make([]string, 0, len(c.GitHub.ExcludeOwners))
-		for _, owner := range c.GitHub.ExcludeOwners {
-			if trimmed := strings.TrimSpace(owner); trimmed != "" {
-				cleaned = append(cleaned, trimmed)
-			}
-		}
-		c.GitHub.ExcludeOwners = cleaned
-	}
 	c.GitHub.SponsorsURL = strings.TrimSpace(c.GitHub.SponsorsURL)
 	if c.GitHub.SponsorsURL == "" && c.GitHub.Username != "" {
 		c.GitHub.SponsorsURL = "https://github.com/sponsors/" + c.GitHub.Username
