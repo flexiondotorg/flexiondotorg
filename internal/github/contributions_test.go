@@ -2,6 +2,7 @@ package github
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -368,5 +369,89 @@ func TestFetchRecentContributionsDirectPushAndContributorReleases(t *testing.T) 
 	}
 	if got[4].Kind != ContributionKindPR || got[4].RepoFullName != "SolarLune/tetra3d" || got[4].Action != "PR #49 merged" {
 		t.Fatalf("unexpected contribution[4]: %+v", got[4])
+	}
+}
+
+func TestFetchRecentContributionsFullReleasePageSkipsUnboundedFallback(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	mergedAt := now.AddDate(0, 0, -2)
+
+	releases := make([]map[string]any, 0, contributorReleasesPerPage)
+	for i := range contributorReleasesPerPage {
+		tag := fmt.Sprintf("v1.%d.0", contributorReleasesPerPage-i)
+		releases = append(releases, map[string]any{
+			"tag_name":     tag,
+			"html_url":     "https://github.com/active/repo/releases/tag/" + tag,
+			"published_at": now.AddDate(0, 0, -(i + 3)),
+		})
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/search/issues":
+			q := r.URL.Query().Get("q")
+			if strings.Contains(q, "type:pr") && strings.Contains(q, "is:merged") {
+				writeJSON(t, w, map[string]any{
+					"total_count": 1,
+					"items": []map[string]any{
+						{
+							"number":         101,
+							"title":          "Unreleased merged PR",
+							"html_url":       "https://github.com/active/repo/pull/101",
+							"repository_url": "https://api.github.com/repos/active/repo",
+							"pull_request":   map[string]any{"merged_at": mergedAt},
+						},
+					},
+				})
+				return
+			}
+			writeJSON(t, w, map[string]any{"total_count": 0, "items": []any{}})
+		case r.URL.Path == "/users/flexiondotorg/events/public":
+			writeJSON(t, w, []any{})
+		case r.URL.Path == "/repos/active/repo":
+			writeJSON(t, w, map[string]any{
+				"full_name":   "active/repo",
+				"html_url":    "https://github.com/active/repo",
+				"description": "Fast-releasing upstream repository",
+			})
+		case r.URL.Path == "/repos/active/repo/releases":
+			writeJSON(t, w, releases)
+		case strings.HasPrefix(r.URL.Path, "/repos/active/repo/compare/"):
+			writeJSON(t, w, map[string]any{
+				"total_commits": 1,
+				"commits": []map[string]any{
+					{"sha": "other1", "author": map[string]string{"login": "maintainer"}},
+				},
+			})
+		case r.URL.Path == "/repos/active/repo/commits":
+			// Simulates a historical commit from years earlier reachable from the oldest tag on the page.
+			writeJSON(t, w, []map[string]any{{"sha": "ancientcommit"}})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	client := &Client{
+		HTTPClient: srv.Client(),
+		APIBaseURL: srv.URL,
+		now:        func() time.Time { return now },
+	}
+	got, err := client.FetchRecentContributions(
+		context.Background(),
+		"flexiondotorg",
+		[]string{"flexiondotorg"},
+		nil,
+		90,
+		10,
+	)
+	if err != nil {
+		t.Fatalf("FetchRecentContributions error: %v", err)
+	}
+
+	if len(got) != 1 || got[0].Kind != ContributionKindPR {
+		t.Fatalf("expected only the merged PR without a false release match on a full page, got %+v", got)
 	}
 }
