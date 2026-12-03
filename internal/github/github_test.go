@@ -995,7 +995,6 @@ func TestFetchProfileOrchestration(t *testing.T) {
 			MaxItems:                2,
 			ContributionsWindowDays: 180,
 			ExtraReleaseRepos:       []string{"linuxmatters/jive-vocals", "wimpysworld/tailor"},
-			ExcludeOwners:           []string{"flexiondotorg", "wimpysworld"},
 		},
 	)
 	if err != nil {

@@ -367,7 +367,6 @@ func fetchGitHubProfile(
 
 	profile, err := ghClient.FetchProfile(ctx, cfg.GitHub.Username, gh.ProfileOptions{
 		Orgs:                    cfg.GitHub.Orgs,
-		ExcludeOwners:           cfg.GitHub.ExcludeOwners,
 		MaxItems:                cfg.GitHub.MaxItems,
 		ContributionsWindowDays: cfg.GitHub.ContributionsWindowDays,
 		FallbackSponsors:        fallback,

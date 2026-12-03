@@ -103,9 +103,9 @@ Supported override keys are `base`, `mantle`, `surface0`, `surface1`, `text`, `s
 
 Set `discord.enabled: true` with either `invite_code` or `guild_id` and a join `url`. Vitrine queries the public Discord invite API first, then the server widget endpoint, then Shields JSON, with no bot token.
 
-### GitHub statistics, exclusions, and sponsors
+### GitHub statistics and sponsors
 
-Set `github.username` plus optional `orgs` to aggregate deduplicated stars, commits, pull requests, issues, and followers. Add your own user and organisation names to `exclude_owners` so Community Contributions lists only external repositories.
+Set `github.username` plus optional `orgs` to aggregate deduplicated stars, commits, pull requests, issues, and followers. Community Contributions automatically excludes repositories owned by `github.username` and `github.orgs` so only external repositories appear.
 
 Vitrine reads active and past GitHub Sponsors from the public HTML partials on GitHub Sponsors. Set `github.sponsors_url` and an optional `github.sponsors_fallback` list for resilience.
 

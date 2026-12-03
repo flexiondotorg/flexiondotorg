@@ -31,7 +31,7 @@ Vitrine calls only GitHub Representational State Transfer (REST) endpoints becau
 | Profile data | REST source | Notes |
 | --- | --- | --- |
 | Stats strip metrics | `/users/{user}`, `/orgs/{org}`, `/users/{user}/repos`, `/orgs/{org}/repos`, `/search/commits`, and `/search/issues` | Computes deduplicated stars across the user, configured organisations, Haberdasher projects, and top-level `projects:` entries, plus commits, pull requests, `involves:` issues, and followers. |
-| Community contributions | `/users/{user}/events/public` and `/search/issues` | Collects external repository contributions outside `exclude_owners` within `contributions_window_days` (365 days in `vitrine.yaml`, 180 days by default). |
+| Community contributions | `/users/{user}/events/public` and `/search/issues` | Collects external repository contributions outside `github.username` and `github.orgs` within `contributions_window_days` (365 days in `vitrine.yaml`, 180 days by default). |
 | Recent releases | `/repos/{owner}/{repo}/releases` | Collects recent releases across configured owners, Haberdasher projects, and top-level `projects:` entries. |
 | Starred repositories | `/users/{user}/starred` | Sends `Accept: application/vnd.github.star+json` with `sort=created&direction=desc` and renders open by default. |
 
@@ -150,7 +150,7 @@ The generated `README.md` arranges sections in this order:
 8. **Podcast (`PODCAST`)**: Linux Matters cover art alongside recent episodes showing episode number, duration, age, and subtitle, followed by a centred row of Apple Podcasts, Spotify, YouTube, and RSS subscribe pills.
 9. **Package Repositories**: Eight clickable tiles for the `.wimpys.world` package hosts with unframed `40x40` logos and Catppuccin count badges.
 10. **Recent Releases**: Latest releases across configured owners, Haberdasher projects, and top-level `projects:` entries.
-11. **Community Contributions**: External repositories outside `exclude_owners` from the configured `contributions_window_days` window (365 days in `vitrine.yaml`, 180 days by default).
+11. **Community Contributions**: External repositories outside `github.username` and `github.orgs` from the configured `contributions_window_days` window (365 days in `vitrine.yaml`, 180 days by default).
 12. **Starred**: Open list of recent starred repositories.
 13. **Blog**: Recent posts from the Wimpy's World blog RSS feed showing estimated reading time, age, and summary.
 14. **Videos & Streams (`VIDEOS & STREAMS`)**: Recent YouTube videos with the Twitch live or offline status button below (titled `VIDEOS` or `STREAMS` when only one source is enabled).

@@ -151,8 +151,6 @@ theme:
   light_preset: "catppuccin-latte"
 github:
   username: "exampleuser"
-  exclude_owners:
-    - "exampleuser"
   max_items: 5
   contributions_window_days: 90
 haberdasher:

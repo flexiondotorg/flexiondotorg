@@ -372,10 +372,6 @@ github:
   username: flexiondotorg
   orgs:
     - wimpysworld
-  exclude_owners:
-    - " flexiondotorg "
-    - wimpysworld
-    - ""
   max_items: 8
   contributions_window_days: 90
   sponsors_fallback:
@@ -468,9 +464,6 @@ site:
 		t.Fatalf("Parse non-positive contributions_window_days failed: %v", err)
 	} else if nonPositiveWindow.GitHub.ContributionsWindowDays != 180 {
 		t.Errorf("GitHub.ContributionsWindowDays = %d, want 180", nonPositiveWindow.GitHub.ContributionsWindowDays)
-	}
-	if !slices.Equal(cfg.GitHub.ExcludeOwners, []string{"flexiondotorg", "wimpysworld"}) {
-		t.Errorf("GitHub.ExcludeOwners = %v, want [flexiondotorg wimpysworld]", cfg.GitHub.ExcludeOwners)
 	}
 	if !cfg.Haberdasher.Enabled || cfg.Haberdasher.Sort != HaberdasherSortRelease || len(cfg.Haberdasher.Hosts) != 1 || cfg.Haberdasher.PNGFallbacks["wimpysworld/ia-get"] != "assets/ia-get.png" {
 		t.Errorf("unexpected haberdasher config: %+v", cfg.Haberdasher)
