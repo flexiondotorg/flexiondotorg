@@ -12,10 +12,11 @@ import (
 )
 
 const (
-	maxContributionEventPages = 3
-	maxPushesCheckedPerRepo   = 5
-	maxReleaseCandidateRepos  = 20
-	contributionSearchPerPage = "30"
+	maxContributionEventPages  = 3
+	maxPushesCheckedPerRepo    = 5
+	maxReleaseCandidateRepos   = 20
+	contributorReleasesPerPage = 10
+	contributionSearchPerPage  = "30"
 )
 
 // ContributionKind identifies the category of an external repository contribution.
@@ -664,10 +665,11 @@ func (c *Client) recordNewestContributorRelease(
 		return nil
 	}
 	endpoint := fmt.Sprintf(
-		"%s/repos/%s/%s/releases?per_page=10",
+		"%s/repos/%s/%s/releases?per_page=%d",
 		c.apiBaseURL(),
 		url.PathEscape(owner),
 		url.PathEscape(name),
+		contributorReleasesPerPage,
 	)
 	var rawReleases []apiRelease
 	if _, err := c.getAPIJSON(ctx, endpoint, acceptJSON, &rawReleases); err != nil {
@@ -693,6 +695,8 @@ func (c *Client) recordNewestContributorRelease(
 		if i+1 < len(stable) {
 			prevTag = stable[i+1].TagName
 			prevDate = releaseTimestamp(stable[i+1])
+		} else if len(rawReleases) >= contributorReleasesPerPage {
+			break
 		}
 		included, err := c.releaseIncludesAuthor(ctx, repo.FullName, prevTag, rel.TagName, prevDate, state.username)
 		if err != nil {
