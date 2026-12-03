@@ -159,314 +159,6 @@ func TestFetchUserStatsCommitSearchDegradesGracefully(t *testing.T) {
 	}
 }
 
-func TestFetchRecentContributionsDedupAndEnrich(t *testing.T) {
-	t.Parallel()
-
-	now := time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
-	t1 := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
-	t2 := time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC)
-	t3 := time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)
-	tooOld := now.AddDate(0, 0, -181)
-
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/users/flexiondotorg/events/public":
-			writeJSON(t, w, []map[string]any{
-				{"type": "WatchEvent", "repo": map[string]string{"name": "ignored/star"}, "created_at": t2.Add(time.Hour)},
-				{"type": "PushEvent", "repo": map[string]string{"name": "stale/repo"}, "created_at": tooOld},
-				{"type": "PushEvent", "repo": map[string]string{"name": "wimpysworld/tailor"}, "created_at": t1},
-				{"type": "PullRequestEvent", "repo": map[string]string{"name": "wimpysworld/tailor"}, "created_at": t2},
-				{"type": "ReleaseEvent", "repo": map[string]string{"name": "wimpysworld/sidra"}, "created_at": t3},
-				{"type": "IssuesEvent", "repo": map[string]string{"name": "wimpysworld/nyala"}, "created_at": t1.Add(-time.Hour)},
-			})
-		case "/repos/wimpysworld/tailor":
-			writeJSON(t, w, map[string]any{
-				"full_name":   "wimpysworld/tailor",
-				"html_url":    "https://github.com/wimpysworld/tailor",
-				"description": "Tailor repository manager",
-			})
-		case "/repos/wimpysworld/sidra":
-			http.NotFound(w, r)
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	defer srv.Close()
-
-	client := &Client{
-		HTTPClient: srv.Client(),
-		APIBaseURL: srv.URL,
-		now:        func() time.Time { return now },
-	}
-	got, err := client.FetchRecentContributions(context.Background(), "flexiondotorg", nil, 0, 2)
-	if err != nil {
-		t.Fatalf("FetchRecentContributions error: %v", err)
-	}
-	if len(got) != 2 {
-		t.Fatalf("expected 2 contributions, got %d", len(got))
-	}
-	if got[0].RepoFullName != "wimpysworld/tailor" || !got[0].OccurredAt.Equal(t2) || got[0].Description != "Tailor repository manager" {
-		t.Fatalf("unexpected first contribution: %+v", got[0])
-	}
-	if got[1].RepoFullName != "wimpysworld/sidra" || got[1].RepoURL != "https://github.com/wimpysworld/sidra" {
-		t.Fatalf("unexpected second contribution: %+v", got[1])
-	}
-}
-
-func TestFetchRecentContributionsExternalOnlyAndPRTopUp(t *testing.T) {
-	t.Parallel()
-
-	now := time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
-	tEvent := time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC)
-	tPRNew := time.Date(2026, 11, 23, 12, 0, 0, 0, time.UTC)
-	tPROld := time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)
-	tooOld := now.AddDate(0, 0, -181)
-
-	var searchQueries []string
-	var gotSearchSort string
-	var gotSearchPerPage string
-
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/users/flexiondotorg/events/public":
-			writeJSON(t, w, []map[string]any{
-				{"type": "PushEvent", "repo": map[string]string{"name": "flexiondotorg/dotfiles"}, "created_at": tPRNew.Add(time.Hour)},
-				{"type": "PullRequestEvent", "repo": map[string]string{"name": "WimpysWorld/tailor"}, "created_at": tPRNew},
-				{"type": "PullRequestEvent", "repo": map[string]string{"name": "stale/event"}, "created_at": tooOld},
-				{"type": "PullRequestEvent", "repo": map[string]string{"name": "upstream/one"}, "created_at": tEvent},
-			})
-		case "/search/issues":
-			searchQueries = append(searchQueries, r.URL.Query().Get("q"))
-			gotSearchSort = r.URL.Query().Get("sort")
-			gotSearchPerPage = r.URL.Query().Get("per_page")
-			writeJSON(t, w, map[string]any{
-				"total_count": 5,
-				"items": []map[string]any{
-					{
-						"title":          "Sneaky org PR",
-						"html_url":       "https://github.com/WimpysWorld/sneaky/pull/1",
-						"repository_url": "https://api.github.com/repos/WimpysWorld/sneaky",
-						"updated_at":     tPRNew.Add(2 * time.Hour),
-					},
-					{
-						"title":          "Stale PR beyond window",
-						"html_url":       "https://github.com/external/stale/pull/3",
-						"repository_url": "https://api.github.com/repos/external/stale",
-						"updated_at":     tooOld,
-					},
-					{
-						"title":          "External two",
-						"html_url":       "https://github.com/external/two/pull/5",
-						"repository_url": "https://api.github.com/repos/external/two",
-						"updated_at":     tPRNew,
-					},
-					{
-						"title":          "Older duplicate of upstream/one",
-						"html_url":       "https://github.com/upstream/one/pull/2",
-						"repository_url": "https://api.github.com/repos/upstream/one",
-						"updated_at":     tPROld,
-					},
-					{
-						"title":          "External three",
-						"html_url":       "https://github.com/external/three/pull/9",
-						"repository_url": "https://api.github.com/repos/external/three",
-						"created_at":     tPROld,
-					},
-				},
-			})
-		case "/repos/external/two":
-			writeJSON(t, w, map[string]any{
-				"full_name":   "external/two",
-				"html_url":    "https://github.com/external/two",
-				"description": "External two description",
-			})
-		case "/repos/upstream/one":
-			writeJSON(t, w, map[string]any{
-				"full_name":   "upstream/one",
-				"html_url":    "https://github.com/upstream/one",
-				"description": "Upstream one description",
-			})
-		case "/repos/external/three":
-			writeJSON(t, w, map[string]any{
-				"full_name":   "external/three",
-				"html_url":    "https://github.com/external/three",
-				"description": "External three description",
-			})
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	defer srv.Close()
-
-	client := &Client{
-		HTTPClient: srv.Client(),
-		APIBaseURL: srv.URL,
-		now:        func() time.Time { return now },
-	}
-	got, err := client.FetchRecentContributions(
-		context.Background(),
-		"flexiondotorg",
-		[]string{"flexiondotorg", "wimpysworld", " ", "WimpysWorld"},
-		180,
-		3,
-	)
-	if err != nil {
-		t.Fatalf("FetchRecentContributions error: %v", err)
-	}
-	if gotSearchSort != "updated" || gotSearchPerPage != "30" {
-		t.Fatalf("unexpected search params: sort=%q per_page=%q", gotSearchSort, gotSearchPerPage)
-	}
-	expectedQuery := "author:flexiondotorg type:pr is:public updated:>=2026-05-28 -user:flexiondotorg -user:wimpysworld"
-	if len(searchQueries) != 1 || searchQueries[0] != expectedQuery {
-		t.Fatalf("expected single PR search query %q, got %v", expectedQuery, searchQueries)
-	}
-	if len(got) != 3 {
-		t.Fatalf("expected 3 external contributions, got %d: %+v", len(got), got)
-	}
-	if got[0].RepoFullName != "external/two" || got[0].Description != "External two description" {
-		t.Fatalf("unexpected first contribution: %+v", got[0])
-	}
-	if got[1].RepoFullName != "upstream/one" || !got[1].OccurredAt.Equal(tEvent) || got[1].Description != "Upstream one description" {
-		t.Fatalf("unexpected second contribution: %+v", got[1])
-	}
-	if got[2].RepoFullName != "external/three" || !got[2].OccurredAt.Equal(tPROld) || got[2].Description != "External three description" {
-		t.Fatalf("unexpected third contribution: %+v", got[2])
-	}
-}
-
-func TestFetchRecentContributionsInvolvesTopUpAndCutoff(t *testing.T) {
-	t.Parallel()
-
-	now := time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
-	tEvent := time.Date(2026, 11, 10, 12, 0, 0, 0, time.UTC)
-	tPR := time.Date(2026, 11, 15, 12, 0, 0, 0, time.UTC)
-	tInvolvedNewerDup := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
-	tInvolvedIssue := time.Date(2026, 11, 12, 12, 0, 0, 0, time.UTC)
-	tooOld := now.AddDate(0, 0, -91)
-
-	var searchQueries []string
-
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/users/flexiondotorg/events/public":
-			writeJSON(t, w, []map[string]any{
-				{"type": "PushEvent", "repo": map[string]string{"name": "stale/event"}, "created_at": tooOld},
-				{"type": "PullRequestEvent", "repo": map[string]string{"name": "upstream/one"}, "created_at": tEvent},
-			})
-		case "/search/issues":
-			q := r.URL.Query().Get("q")
-			searchQueries = append(searchQueries, q)
-			switch {
-			case strings.HasPrefix(q, "author:flexiondotorg type:pr"):
-				writeJSON(t, w, map[string]any{
-					"total_count": 2,
-					"items": []map[string]any{
-						{
-							"title":          "Stale PR",
-							"html_url":       "https://github.com/stale/pr/pull/1",
-							"repository_url": "https://api.github.com/repos/stale/pr",
-							"updated_at":     tooOld,
-						},
-						{
-							"title":          "Recent PR",
-							"html_url":       "https://github.com/external/pr-repo/pull/2",
-							"repository_url": "https://api.github.com/repos/external/pr-repo",
-							"updated_at":     tPR,
-						},
-					},
-				})
-			case strings.HasPrefix(q, "involves:flexiondotorg is:public"):
-				writeJSON(t, w, map[string]any{
-					"total_count": 4,
-					"items": []map[string]any{
-						{
-							"title":          "Excluded org issue",
-							"html_url":       "https://github.com/WimpysWorld/owned/issues/1",
-							"repository_url": "https://api.github.com/repos/WimpysWorld/owned",
-							"updated_at":     tInvolvedNewerDup.Add(time.Hour),
-						},
-						{
-							"title":          "Stale involved issue",
-							"html_url":       "https://github.com/stale/issue/issues/2",
-							"repository_url": "https://api.github.com/repos/stale/issue",
-							"updated_at":     tooOld,
-						},
-						{
-							"title":          "Newer activity on upstream/one",
-							"html_url":       "https://github.com/Upstream/One/issues/9",
-							"repository_url": "https://api.github.com/repos/Upstream/One",
-							"updated_at":     tInvolvedNewerDup,
-						},
-						{
-							"title":          "Community discussion",
-							"html_url":       "https://github.com/community/issue-repo/issues/4",
-							"repository_url": "https://api.github.com/repos/community/issue-repo",
-							"updated_at":     tInvolvedIssue,
-						},
-					},
-				})
-			default:
-				http.Error(w, "unexpected search query: "+q, http.StatusBadRequest)
-			}
-		case "/repos/Upstream/One":
-			writeJSON(t, w, map[string]any{
-				"full_name":   "Upstream/One",
-				"html_url":    "https://github.com/Upstream/One",
-				"description": "Upstream one description",
-			})
-		case "/repos/external/pr-repo":
-			writeJSON(t, w, map[string]any{
-				"full_name":   "external/pr-repo",
-				"html_url":    "https://github.com/external/pr-repo",
-				"description": "External PR repo",
-			})
-		case "/repos/community/issue-repo":
-			writeJSON(t, w, map[string]any{
-				"full_name":   "community/issue-repo",
-				"html_url":    "https://github.com/community/issue-repo",
-				"description": "Community issue repo",
-			})
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	defer srv.Close()
-
-	client := &Client{
-		HTTPClient: srv.Client(),
-		APIBaseURL: srv.URL,
-		now:        func() time.Time { return now },
-	}
-	got, err := client.FetchRecentContributions(
-		context.Background(),
-		"flexiondotorg",
-		[]string{"flexiondotorg", "wimpysworld"},
-		90,
-		3,
-	)
-	if err != nil {
-		t.Fatalf("FetchRecentContributions error: %v", err)
-	}
-
-	wantPRQuery := "author:flexiondotorg type:pr is:public updated:>=2026-08-26 -user:flexiondotorg -user:wimpysworld"
-	wantInvolvesQuery := "involves:flexiondotorg is:public updated:>=2026-08-26 -user:flexiondotorg -user:wimpysworld"
-	if len(searchQueries) != 2 || searchQueries[0] != wantPRQuery || searchQueries[1] != wantInvolvesQuery {
-		t.Fatalf("unexpected search queries:\ngot:  %v\nwant: [%q %q]", searchQueries, wantPRQuery, wantInvolvesQuery)
-	}
-	if len(got) != 3 {
-		t.Fatalf("expected 3 contributions, got %d: %+v", len(got), got)
-	}
-	if got[0].RepoFullName != "Upstream/One" || !got[0].OccurredAt.Equal(tInvolvedNewerDup) || got[0].Description != "Upstream one description" {
-		t.Fatalf("unexpected first contribution: %+v", got[0])
-	}
-	if got[1].RepoFullName != "external/pr-repo" || !got[1].OccurredAt.Equal(tPR) || got[1].Description != "External PR repo" {
-		t.Fatalf("unexpected second contribution: %+v", got[1])
-	}
-	if got[2].RepoFullName != "community/issue-repo" || !got[2].OccurredAt.Equal(tInvolvedIssue) || got[2].Description != "Community issue repo" {
-		t.Fatalf("unexpected third contribution: %+v", got[2])
-	}
-}
-
 func TestFetchRecentPullRequestsAndStarred(t *testing.T) {
 	t.Parallel()
 
@@ -879,20 +571,24 @@ func TestFetchProfileOrchestration(t *testing.T) {
 		case "/search/issues":
 			q := r.URL.Query().Get("q")
 			switch {
-			case strings.Contains(q, "type:issue"):
+			case strings.Contains(q, "involves:") && strings.Contains(q, "type:issue"):
 				writeJSON(t, w, map[string]any{"total_count": 4, "items": []any{}})
-			case strings.Contains(q, "-user:"):
+			case strings.Contains(q, "-user:") && strings.Contains(q, "type:pr") && strings.Contains(q, "is:open"):
 				writeJSON(t, w, map[string]any{
 					"total_count": 1,
 					"items": []map[string]any{
 						{
+							"number":         7,
 							"title":          "Community fix",
 							"html_url":       "https://github.com/community/project/pull/7",
 							"repository_url": "https://api.github.com/repos/community/project",
-							"updated_at":     older,
+							"state":          "open",
+							"created_at":     older,
 						},
 					},
 				})
+			case strings.Contains(q, "-user:"):
+				writeJSON(t, w, map[string]any{"total_count": 0, "items": []any{}})
 			default:
 				writeJSON(t, w, map[string]any{
 					"total_count": 9,
@@ -909,8 +605,8 @@ func TestFetchProfileOrchestration(t *testing.T) {
 			}
 		case "/users/flexiondotorg/events/public":
 			writeJSON(t, w, []map[string]any{
-				{"type": "PushEvent", "repo": map[string]string{"name": "wimpysworld/tailor"}, "created_at": newer},
-				{"type": "PullRequestEvent", "repo": map[string]string{"name": "external/tool"}, "created_at": newer},
+				{"type": "PushEvent", "repo": map[string]string{"name": "wimpysworld/tailor"}, "payload": map[string]string{"head": "ownsha123"}, "created_at": newer},
+				{"type": "PushEvent", "repo": map[string]string{"name": "external/tool"}, "payload": map[string]string{"head": "extsha123456"}, "created_at": newer},
 			})
 		case "/repos/external/tool":
 			writeJSON(t, w, map[string]any{
@@ -918,6 +614,15 @@ func TestFetchProfileOrchestration(t *testing.T) {
 				"html_url":    "https://github.com/external/tool",
 				"description": "External tool",
 			})
+		case "/repos/external/tool/commits/extsha123456/pulls":
+			writeJSON(t, w, []any{})
+		case "/repos/external/tool/commits/extsha123456":
+			writeJSON(t, w, map[string]any{
+				"sha":    "extsha123456",
+				"commit": map[string]any{"message": "Direct upstream commit"},
+			})
+		case "/repos/external/tool/releases":
+			writeJSON(t, w, []any{})
 		case "/repos/community/project":
 			writeJSON(t, w, map[string]any{
 				"full_name":   "community/project",

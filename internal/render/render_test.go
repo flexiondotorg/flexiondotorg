@@ -299,7 +299,15 @@ func TestRenderREADMETemplateLayoutAndVideosSection(t *testing.T) {
 			VideosHeading: "VIDEOS & STREAMS",
 			GitHub: &gh.ProfileData{
 				Contributions: []gh.Contribution{
-					{RepoFullName: "upstream/project", RepoURL: "https://github.com/upstream/project", Description: "Upstream fix", OccurredAt: now.Add(-24 * time.Hour)},
+					{
+						Kind:         gh.ContributionKindPR,
+						RepoFullName: "upstream/project",
+						RepoURL:      "https://github.com/upstream/project",
+						Action:       "PR #12 merged",
+						ActionURL:    "https://github.com/upstream/project/pull/12",
+						Description:  "Upstream fix",
+						OccurredAt:   now.Add(-24 * time.Hour),
+					},
 				},
 				Releases: []gh.Release{
 					{RepoFullName: "wimpysworld/tool", RepoURL: "https://github.com/wimpysworld/tool", TagName: "v1.2.3", ReleaseURL: "https://github.com/wimpysworld/tool/releases/tag/v1.2.3", PublishedAt: now.Add(-48 * time.Hour)},
@@ -398,6 +406,7 @@ func TestRenderREADMETemplateLayoutAndVideosSection(t *testing.T) {
 		"./assets/section-packages-dark.svg",
 		"./assets/section-releases-dark.svg",
 		"./assets/section-contributions-dark.svg",
+		"- [**upstream/project**](https://github.com/upstream/project) ([PR #12 merged](https://github.com/upstream/project/pull/12), 1 day ago) - Upstream fix",
 		"./assets/section-starred-dark.svg",
 		`<a href="https://blog.wimpys.world"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/section-blog-dark.svg"><img src="./assets/section-blog-light.svg" alt="Blog" width="840"></picture></a>`,
 		"- **[Post 1](https://wimpysworld.com/1)** · `4 min read` (today)",

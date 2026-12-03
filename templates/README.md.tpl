@@ -102,7 +102,7 @@
   {{pictureTag .AssetBaseURL (index .SectionBases "contributions") "Community Contributions" 840}}
 </p>
 {{range .GitHub.Contributions}}
-- [**{{.RepoFullName}}**]({{.RepoURL}}) ({{humanize .OccurredAt}}){{if .Description}} - {{.Description}}{{end}}
+- [**{{.RepoFullName}}**]({{.RepoURL}}) ({{if and .Action .ActionURL}}[{{.Action}}]({{.ActionURL}}), {{else if .Action}}{{.Action}}, {{end}}{{humanize .OccurredAt}}){{if .Description}} - {{.Description}}{{end}}
 {{- end}}
 {{- end}}
 {{- if and .GitHub .GitHub.Starred}}

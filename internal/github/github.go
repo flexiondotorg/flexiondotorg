@@ -52,15 +52,6 @@ var (
 
 	sponsorAltRe = regexp.MustCompile(`alt="@([A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)"`)
 	linkNextRe   = regexp.MustCompile(`<([^>]+)>;\s*rel="next"`)
-
-	contributionEventTypes = map[string]bool{
-		"PushEvent":              true,
-		"PullRequestEvent":       true,
-		"IssuesEvent":            true,
-		"PullRequestReviewEvent": true,
-		"CreateEvent":            true,
-		"ReleaseEvent":           true,
-	}
 )
 
 // Client calls GitHub REST API, raw content, and public web endpoints.
@@ -98,14 +89,6 @@ type Stats struct {
 	TotalCommits  int
 	PublicPRs     int
 	PublicIssues  int
-}
-
-// Contribution records the most recent public contribution event in a repository.
-type Contribution struct {
-	RepoFullName string
-	RepoURL      string
-	Description  string
-	OccurredAt   time.Time
 }
 
 // PullRequest records a public pull request authored by a user.
@@ -203,6 +186,7 @@ type apiRepo struct {
 	OpenIssuesCount int       `json:"open_issues_count"`
 	HasIssues       bool      `json:"has_issues"`
 	Private         bool      `json:"private"`
+	Archived        bool      `json:"archived"`
 	Fork            bool      `json:"fork"`
 	PushedAt        time.Time `json:"pushed_at"`
 }
@@ -211,14 +195,16 @@ type apiRelease struct {
 	TagName     string    `json:"tag_name"`
 	HTMLURL     string    `json:"html_url"`
 	Draft       bool      `json:"draft"`
+	Prerelease  bool      `json:"prerelease"`
 	PublishedAt time.Time `json:"published_at"`
 	CreatedAt   time.Time `json:"created_at"`
 }
 
 type apiEvent struct {
-	Type      string       `json:"type"`
-	Repo      apiEventRepo `json:"repo"`
-	CreatedAt time.Time    `json:"created_at"`
+	Type      string          `json:"type"`
+	Repo      apiEventRepo    `json:"repo"`
+	Payload   apiEventPayload `json:"payload"`
+	CreatedAt time.Time       `json:"created_at"`
 }
 
 type apiEventRepo struct {
@@ -235,12 +221,14 @@ type apiSearchIssuesResponse struct {
 }
 
 type apiSearchIssue struct {
+	Number        int             `json:"number"`
 	Title         string          `json:"title"`
 	HTMLURL       string          `json:"html_url"`
 	RepositoryURL string          `json:"repository_url"`
 	State         string          `json:"state"`
 	CreatedAt     time.Time       `json:"created_at"`
 	UpdatedAt     time.Time       `json:"updated_at"`
+	ClosedAt      *time.Time      `json:"closed_at"`
 	PullRequest   *apiPRTimestamp `json:"pull_request"`
 }
 
@@ -638,223 +626,6 @@ func (c *Client) fetchPublicIssueCount(ctx context.Context, username string) (in
 		fmt.Sprintf("involves:%s type:issue is:public", username),
 		fmt.Sprintf("public issue count for %s", username),
 	)
-}
-
-// FetchRecentContributions reads public events for username within the past
-// windowDays (defaulting to 180 when non-positive), skips any repository whose
-// owner is in excludeOwners, tops up from public authored PRs and then public
-// involved issues/PRs when fewer than limit repositories are found,
-// deduplicates by repository keeping the newest timestamp, and enriches the
-// top limit entries with repository descriptions.
-func (c *Client) FetchRecentContributions(
-	ctx context.Context,
-	username string,
-	excludeOwners []string,
-	windowDays, limit int,
-) ([]Contribution, error) {
-	user := strings.TrimSpace(username)
-	if user == "" {
-		return nil, errors.New("github: username must not be empty")
-	}
-	if limit <= 0 {
-		return nil, nil
-	}
-	if windowDays <= 0 {
-		windowDays = defaultContributionsWindowDays
-	}
-	cutoff := c.nowUTC().AddDate(0, 0, -windowDays)
-	cutoffDate := cutoff.Format("2006-01-02")
-
-	excludedSet, excludedList := buildExcludedOwners(excludeOwners)
-
-	endpoint := fmt.Sprintf("%s/users/%s/events/public?per_page=100", c.apiBaseURL(), url.PathEscape(user))
-	var events []apiEvent
-	if _, err := c.getAPIJSON(ctx, endpoint, acceptJSON, &events); err != nil {
-		return nil, fmt.Errorf("fetch public events for %s: %w", user, err)
-	}
-
-	byRepo := collectEventContributions(events, excludedSet, cutoff, c.webBaseURL())
-
-	if len(byRepo) < limit {
-		prTerms := []string{
-			fmt.Sprintf("author:%s", user),
-			"type:pr",
-			"is:public",
-			"updated:>=" + cutoffDate,
-		}
-		if err := c.topUpContributionsFromSearch(
-			ctx,
-			prTerms,
-			excludedSet,
-			excludedList,
-			cutoff,
-			byRepo,
-			fmt.Sprintf("fetch contribution pull requests for %s", user),
-		); err != nil {
-			return nil, err
-		}
-	}
-
-	if len(byRepo) < limit {
-		involvedTerms := []string{
-			fmt.Sprintf("involves:%s", user),
-			"is:public",
-			"updated:>=" + cutoffDate,
-		}
-		if err := c.topUpContributionsFromSearch(
-			ctx,
-			involvedTerms,
-			excludedSet,
-			excludedList,
-			cutoff,
-			byRepo,
-			fmt.Sprintf("fetch involved contributions for %s", user),
-		); err != nil {
-			return nil, err
-		}
-	}
-
-	contributions := sortAndSliceContributions(byRepo, limit)
-	c.enrichContributions(ctx, contributions)
-	return contributions, nil
-}
-
-func collectEventContributions(
-	events []apiEvent,
-	excludedSet map[string]bool,
-	cutoff time.Time,
-	webBase string,
-) map[string]Contribution {
-	byRepo := make(map[string]Contribution)
-	for _, ev := range events {
-		if !contributionEventTypes[ev.Type] || ev.CreatedAt.Before(cutoff) {
-			continue
-		}
-		repoName := strings.TrimSpace(ev.Repo.Name)
-		if repoName == "" || isExcludedRepo(repoName, excludedSet) {
-			continue
-		}
-		recordContribution(byRepo, repoName, webBase, ev.CreatedAt)
-	}
-	return byRepo
-}
-
-func sortAndSliceContributions(byRepo map[string]Contribution, limit int) []Contribution {
-	contributions := make([]Contribution, 0, len(byRepo))
-	for _, item := range byRepo {
-		contributions = append(contributions, item)
-	}
-	slices.SortFunc(contributions, func(a, b Contribution) int {
-		if !a.OccurredAt.Equal(b.OccurredAt) {
-			if a.OccurredAt.After(b.OccurredAt) {
-				return -1
-			}
-			return 1
-		}
-		return cmp.Compare(a.RepoFullName, b.RepoFullName)
-	})
-	if len(contributions) > limit {
-		contributions = contributions[:limit]
-	}
-	return contributions
-}
-
-func (c *Client) enrichContributions(ctx context.Context, contributions []Contribution) {
-	for i := range contributions {
-		repo, err := c.fetchAPIRepo(ctx, contributions[i].RepoFullName)
-		if err != nil {
-			continue
-		}
-		contributions[i].Description = strings.TrimSpace(repo.Description)
-		if repo.HTMLURL != "" {
-			contributions[i].RepoURL = repo.HTMLURL
-		}
-	}
-}
-
-func buildExcludedOwners(excludeOwners []string) (map[string]bool, []string) {
-	excluded := make(map[string]bool, len(excludeOwners))
-	ordered := make([]string, 0, len(excludeOwners))
-	for _, raw := range excludeOwners {
-		owner := strings.ToLower(strings.TrimSpace(raw))
-		if owner == "" || excluded[owner] {
-			continue
-		}
-		excluded[owner] = true
-		ordered = append(ordered, owner)
-	}
-	return excluded, ordered
-}
-
-func isExcludedRepo(repoFullName string, excluded map[string]bool) bool {
-	if len(excluded) == 0 {
-		return false
-	}
-	trimmed := strings.Trim(strings.TrimSpace(repoFullName), "/")
-	owner, _, hasSlash := strings.Cut(trimmed, "/")
-	if !hasSlash || owner == "" {
-		return false
-	}
-	return excluded[strings.ToLower(owner)]
-}
-
-func recordContribution(byRepo map[string]Contribution, repoName, webBase string, occurredAt time.Time) {
-	key := strings.ToLower(repoName)
-	existing, ok := byRepo[key]
-	if !ok || occurredAt.After(existing.OccurredAt) {
-		byRepo[key] = Contribution{
-			RepoFullName: repoName,
-			RepoURL:      fmt.Sprintf("%s/%s", webBase, repoName),
-			OccurredAt:   occurredAt,
-		}
-	}
-}
-
-func (c *Client) topUpContributionsFromSearch(
-	ctx context.Context,
-	baseTerms []string,
-	excludedSet map[string]bool,
-	excludedList []string,
-	cutoff time.Time,
-	byRepo map[string]Contribution,
-	errLabel string,
-) error {
-	terms := make([]string, 0, len(baseTerms)+len(excludedList))
-	terms = append(terms, baseTerms...)
-	for _, owner := range excludedList {
-		terms = append(terms, fmt.Sprintf("-user:%s", owner))
-	}
-
-	q := url.Values{}
-	q.Set("q", strings.Join(terms, " "))
-	q.Set("sort", "updated")
-	q.Set("order", "desc")
-	q.Set("per_page", "30")
-	endpoint := fmt.Sprintf("%s/search/issues?%s", c.apiBaseURL(), q.Encode())
-
-	var res apiSearchIssuesResponse
-	if _, err := c.getAPIJSON(ctx, endpoint, acceptJSON, &res); err != nil {
-		if ctx.Err() == nil && (isSearchDegradableError(err) || len(byRepo) > 0) {
-			return nil
-		}
-		return fmt.Errorf("%s: %w", errLabel, err)
-	}
-
-	for _, item := range res.Items {
-		repoName := repoFullNameFromURLs(item.RepositoryURL, item.HTMLURL)
-		if repoName == "" || isExcludedRepo(repoName, excludedSet) {
-			continue
-		}
-		occurredAt := item.UpdatedAt
-		if occurredAt.IsZero() {
-			occurredAt = item.CreatedAt
-		}
-		if occurredAt.Before(cutoff) {
-			continue
-		}
-		recordContribution(byRepo, repoName, c.webBaseURL(), occurredAt)
-	}
-	return nil
 }
 
 // FetchRecentPullRequests queries the most recently created public pull
