@@ -474,6 +474,8 @@ func TestFetchRecentPullRequestsAndStarred(t *testing.T) {
 	merged := time.Date(2026, 11, 21, 10, 0, 0, 0, time.UTC)
 	starredAt := time.Date(2026, 11, 22, 8, 30, 0, 0, time.UTC)
 	var gotStarAccept string
+	var gotStarSort string
+	var gotStarDirection string
 	var gotStarPerPages []string
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -501,6 +503,8 @@ func TestFetchRecentPullRequestsAndStarred(t *testing.T) {
 			})
 		case "/users/flexiondotorg/starred":
 			gotStarAccept = r.Header.Get("Accept")
+			gotStarSort = r.URL.Query().Get("sort")
+			gotStarDirection = r.URL.Query().Get("direction")
 			gotStarPerPages = append(gotStarPerPages, r.URL.Query().Get("per_page"))
 			writeJSON(t, w, []map[string]any{
 				{
@@ -576,7 +580,6 @@ func TestFetchRecentPullRequestsAndStarred(t *testing.T) {
 	starred, err := client.FetchRecentStarred(
 		context.Background(),
 		"flexiondotorg",
-		[]string{"flexiondotorg", "wimpysworld"},
 		2,
 	)
 	if err != nil {
@@ -585,16 +588,19 @@ func TestFetchRecentPullRequestsAndStarred(t *testing.T) {
 	if gotStarAccept != acceptStarJSON {
 		t.Fatalf("expected star accept header %q, got %q", acceptStarJSON, gotStarAccept)
 	}
-	if len(starred) != 2 || starred[0].RepoFullName != "golang/go" || !starred[0].StarredAt.Equal(starredAt) || starred[1].RepoFullName != "charmbracelet/bubbletea" {
+	if gotStarSort != "created" || gotStarDirection != "desc" {
+		t.Fatalf("expected starred sort=created direction=desc, got sort=%q direction=%q", gotStarSort, gotStarDirection)
+	}
+	if len(starred) != 2 || starred[0].RepoFullName != "flexiondotorg/dotfiles" || !starred[0].StarredAt.Equal(starredAt.Add(2*time.Hour)) || starred[1].RepoFullName != "WimpysWorld/tailor" {
 		t.Fatalf("unexpected starred repos: %+v", starred)
 	}
 
-	// Verify per_page scales with limit*5 and caps at 100.
-	if _, err := client.FetchRecentStarred(context.Background(), "flexiondotorg", nil, 25); err != nil {
+	// Verify per_page follows limit and caps at 100.
+	if _, err := client.FetchRecentStarred(context.Background(), "flexiondotorg", 150); err != nil {
 		t.Fatalf("FetchRecentStarred large limit error: %v", err)
 	}
-	if len(gotStarPerPages) != 2 || gotStarPerPages[0] != "50" || gotStarPerPages[1] != "100" {
-		t.Fatalf("expected starred per_page [50 100], got %v", gotStarPerPages)
+	if len(gotStarPerPages) != 2 || gotStarPerPages[0] != "2" || gotStarPerPages[1] != "100" {
+		t.Fatalf("expected starred per_page [2 100], got %v", gotStarPerPages)
 	}
 }
 
@@ -1007,8 +1013,8 @@ func TestFetchProfileOrchestration(t *testing.T) {
 	if len(profile.Contributions) != 2 || profile.Contributions[0].RepoFullName != "external/tool" || profile.Contributions[1].RepoFullName != "community/project" {
 		t.Fatalf("unexpected external contributions: %+v", profile.Contributions)
 	}
-	if len(profile.Starred) != 1 || profile.Starred[0].RepoFullName != "golang/go" {
-		t.Fatalf("unexpected owner-filtered starred repos: %+v", profile.Starred)
+	if len(profile.Starred) != 2 || profile.Starred[0].RepoFullName != "wimpysworld/nyala" || profile.Starred[1].RepoFullName != "golang/go" {
+		t.Fatalf("expected starred repos to include own and external owners, got %+v", profile.Starred)
 	}
 	if len(profile.Releases) != 2 {
 		t.Fatalf("expected 2 releases (capped at maxItems), got %d", len(profile.Releases))

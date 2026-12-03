@@ -799,16 +799,6 @@ func isExcludedRepo(repoFullName string, excluded map[string]bool) bool {
 	return excluded[strings.ToLower(owner)]
 }
 
-func isExcludedStarredRepo(repo apiRepo, excluded map[string]bool) bool {
-	if len(excluded) == 0 {
-		return false
-	}
-	if owner := strings.ToLower(strings.TrimSpace(repo.Owner.Login)); owner != "" && excluded[owner] {
-		return true
-	}
-	return isExcludedRepo(repo.FullName, excluded)
-}
-
 func recordContribution(byRepo map[string]Contribution, repoName, webBase string, occurredAt time.Time) {
 	key := strings.ToLower(repoName)
 	existing, ok := byRepo[key]
@@ -940,11 +930,10 @@ func repoFullNameFromURLs(repoAPIURL, prHTMLURL string) string {
 }
 
 // FetchRecentStarred returns the repositories most recently starred by
-// username, skipping any repository whose owner is in excludeOwners.
+// username.
 func (c *Client) FetchRecentStarred(
 	ctx context.Context,
 	username string,
-	excludeOwners []string,
 	limit int,
 ) ([]StarredRepo, error) {
 	user := strings.TrimSpace(username)
@@ -955,10 +944,13 @@ func (c *Client) FetchRecentStarred(
 		return nil, nil
 	}
 
-	excludedSet, _ := buildExcludedOwners(excludeOwners)
-
-	perPage := min(max(limit*5, 50), 100)
-	endpoint := fmt.Sprintf("%s/users/%s/starred?per_page=%d", c.apiBaseURL(), url.PathEscape(user), perPage)
+	perPage := min(limit, 100)
+	endpoint := fmt.Sprintf(
+		"%s/users/%s/starred?sort=created&direction=desc&per_page=%d",
+		c.apiBaseURL(),
+		url.PathEscape(user),
+		perPage,
+	)
 	var items []apiStarredItem
 	if _, err := c.getAPIJSON(ctx, endpoint, acceptStarJSON, &items); err != nil {
 		return nil, fmt.Errorf("fetch starred repos for %s: %w", user, err)
@@ -966,9 +958,6 @@ func (c *Client) FetchRecentStarred(
 
 	starred := make([]StarredRepo, 0, min(len(items), limit))
 	for _, item := range items {
-		if isExcludedStarredRepo(item.Repo, excludedSet) {
-			continue
-		}
 		repoURL := item.Repo.HTMLURL
 		if repoURL == "" && item.Repo.FullName != "" {
 			repoURL = fmt.Sprintf("%s/%s", c.webBaseURL(), item.Repo.FullName)
@@ -1271,7 +1260,7 @@ func (c *Client) FetchProfile(
 		return nil, err
 	}
 
-	starred, err := c.FetchRecentStarred(ctx, username, opts.ExcludeOwners, maxItems)
+	starred, err := c.FetchRecentStarred(ctx, username, maxItems)
 	if err != nil {
 		return nil, err
 	}
