@@ -61,16 +61,26 @@ func TestRunEndToEndOfflineFixtures(t *testing.T) {
 			searchMu.Lock()
 			searchQueries = append(searchQueries, q)
 			searchMu.Unlock()
-			if strings.Contains(q, "type:issue") {
+			switch {
+			case strings.Contains(q, "involves:") && strings.Contains(q, "type:issue"):
 				writeTestJSON(t, w, map[string]any{"total_count": 19, "items": []any{}})
-				return
+			case strings.Contains(q, "archived:false") && strings.Contains(q, "type:pr") && strings.Contains(q, "is:open"):
+				writeTestJSON(t, w, map[string]any{
+					"total_count": 1,
+					"items": []map[string]any{
+						{"number": 1, "title": "Add tests", "html_url": "https://github.com/external/repo/pull/1", "repository_url": "https://api.github.com/repos/external/repo", "state": "open", "created_at": fixedNow.Add(-48 * time.Hour), "updated_at": fixedNow.Add(-24 * time.Hour)},
+					},
+				})
+			case strings.Contains(q, "archived:false"):
+				writeTestJSON(t, w, map[string]any{"total_count": 0, "items": []any{}})
+			default:
+				writeTestJSON(t, w, map[string]any{
+					"total_count": 7,
+					"items": []map[string]any{
+						{"number": 1, "title": "Add tests", "html_url": "https://github.com/external/repo/pull/1", "repository_url": "https://api.github.com/repos/external/repo", "state": "open", "created_at": fixedNow.Add(-48 * time.Hour), "updated_at": fixedNow.Add(-24 * time.Hour)},
+					},
+				})
 			}
-			writeTestJSON(t, w, map[string]any{
-				"total_count": 7,
-				"items": []map[string]any{
-					{"title": "Add tests", "html_url": "https://github.com/external/repo/pull/1", "repository_url": "https://api.github.com/repos/external/repo", "state": "open", "created_at": fixedNow.Add(-48 * time.Hour), "updated_at": fixedNow.Add(-24 * time.Hour)},
-				},
-			})
 		case "/users/exampleuser/events/public":
 			writeTestJSON(t, w, []map[string]any{
 				{"type": "PushEvent", "repo": map[string]string{"name": "exampleuser/tool"}, "created_at": fixedNow.Add(-24 * time.Hour)},
@@ -244,19 +254,19 @@ output:
 		t.Fatalf("run error: %v (stderr: %s)", err, stderr.String())
 	}
 
-	cutoffBefore := "updated:>=" + beforeRun.AddDate(0, 0, -90).Format("2006-01-02")
-	cutoffAfter := "updated:>=" + afterRun.AddDate(0, 0, -90).Format("2006-01-02")
+	cutoffBefore := "created:>=" + beforeRun.AddDate(0, 0, -90).Format("2006-01-02")
+	cutoffAfter := "created:>=" + afterRun.AddDate(0, 0, -90).Format("2006-01-02")
 	sawWindowCutoff := false
 	searchMu.Lock()
 	for _, q := range searchQueries {
-		if strings.Contains(q, cutoffBefore) || strings.Contains(q, cutoffAfter) {
+		if strings.Contains(q, "archived:false") && (strings.Contains(q, cutoffBefore) || strings.Contains(q, cutoffAfter)) {
 			sawWindowCutoff = true
 			break
 		}
 	}
 	searchMu.Unlock()
 	if !sawWindowCutoff {
-		t.Errorf("expected /search/issues contribution query with 90-day cutoff (%s or %s), got queries: %v", cutoffBefore, cutoffAfter, searchQueries)
+		t.Errorf("expected /search/issues contribution query with 90-day cutoff (%s or %s) and archived:false, got queries: %v", cutoffBefore, cutoffAfter, searchQueries)
 	}
 
 	readmeBytes, err := os.ReadFile(outPath)
@@ -284,7 +294,7 @@ output:
 		`alt="VIDEOS &amp; STREAMS"`,
 		`./assets/twitch-status-dark.svg`,
 		`<a href="https://github.com/flexiondotorg/flexiondotorg/tree/main/cmd/vitrine"><picture><source media="(prefers-color-scheme: dark)" srcset="./assets/footer-dark.svg"><img src="./assets/footer-light.svg" alt="Crafted with Vitrine" width="840"></picture></a>`,
-		`[**external/repo**](https://github.com/external/repo)`,
+		`[**external/repo**](https://github.com/external/repo) ([PR #1 opened](https://github.com/external/repo/pull/1), 2 days ago) - Add tests`,
 		`[**other/project**](https://github.com/other/project) · ` + "`★ 13,647`",
 		`**[First Post](https://example.com/posts/1)** (today)`,
 		`[First Video](https://youtube.com/watch?v=abc123) (today)`,
