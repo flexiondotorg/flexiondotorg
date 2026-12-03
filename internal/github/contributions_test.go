@@ -74,6 +74,15 @@ func TestFetchRecentContributionsPRsAndIssuesDeduplication(t *testing.T) {
 							"state":          "open",
 							"created_at":     prOpenedAt,
 						},
+						{
+							// Excluded via excludeRepos; must be filtered out client-side too.
+							"number":         99,
+							"title":          "Should be excluded by repo filter",
+							"html_url":       "https://github.com/excluded/project/pull/99",
+							"repository_url": "https://api.github.com/repos/excluded/project",
+							"state":          "open",
+							"created_at":     now,
+						},
 					},
 				})
 			case strings.Contains(q, "type:issue") && strings.Contains(q, "is:closed"):
@@ -141,7 +150,8 @@ func TestFetchRecentContributionsPRsAndIssuesDeduplication(t *testing.T) {
 	got, err := client.FetchRecentContributions(
 		context.Background(),
 		"flexiondotorg",
-		[]string{"flexiondotorg", "wimpysworld", " ", "WimpysWorld"},
+		[]string{"flexiondotorg", "wimpysworld", " ", "WimpysWorld", "chainguard-dev"},
+		[]string{"excluded/project", "Excluded/Project"},
 		90,
 		5,
 	)
@@ -156,8 +166,11 @@ func TestFetchRecentContributionsPRsAndIssuesDeduplication(t *testing.T) {
 		if !strings.Contains(q, "author:flexiondotorg is:public archived:false") {
 			t.Errorf("query missing author/public/archived filter: %q", q)
 		}
-		if !strings.Contains(q, "-user:flexiondotorg -user:wimpysworld") {
+		if !strings.Contains(q, "-user:flexiondotorg -user:wimpysworld -user:chainguard-dev") {
 			t.Errorf("query missing deduplicated owner exclusions: %q", q)
+		}
+		if !strings.Contains(q, "-repo:excluded/project") {
+			t.Errorf("query missing deduplicated repo exclusions: %q", q)
 		}
 		if strings.Contains(q, "involves:") || strings.Contains(q, "updated:>=") {
 			t.Errorf("query must not use involves: or updated:>=: %q", q)
@@ -324,6 +337,7 @@ func TestFetchRecentContributionsDirectPushAndContributorReleases(t *testing.T) 
 		context.Background(),
 		"flexiondotorg",
 		[]string{"flexiondotorg", "wimpysworld"},
+		nil,
 		180,
 		10,
 	)

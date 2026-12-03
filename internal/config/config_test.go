@@ -374,6 +374,12 @@ github:
     - wimpysworld
   max_items: 8
   contributions_window_days: 90
+  contributions_exclude_orgs:
+    - " chainguard-dev "
+    - ""
+  contributions_exclude_repos:
+    - " NixOS/nixpkgs "
+    - ""
   sponsors_fallback:
     - login: alice
 haberdasher:
@@ -459,6 +465,12 @@ site:
 	}
 	if cfg.GitHub.ContributionsWindowDays != 90 {
 		t.Errorf("GitHub.ContributionsWindowDays = %d, want 90", cfg.GitHub.ContributionsWindowDays)
+	}
+	if !slices.Equal(cfg.GitHub.ContributionsExcludeOrgs, []string{"chainguard-dev"}) {
+		t.Errorf("GitHub.ContributionsExcludeOrgs = %v, want [chainguard-dev]", cfg.GitHub.ContributionsExcludeOrgs)
+	}
+	if !slices.Equal(cfg.GitHub.ContributionsExcludeRepos, []string{"NixOS/nixpkgs"}) {
+		t.Errorf("GitHub.ContributionsExcludeRepos = %v, want [NixOS/nixpkgs]", cfg.GitHub.ContributionsExcludeRepos)
 	}
 	if nonPositiveWindow, err := Parse([]byte("github:\n  contributions_window_days: -30\n")); err != nil {
 		t.Fatalf("Parse non-positive contributions_window_days failed: %v", err)
@@ -746,6 +758,16 @@ func TestParseValidationErrors(t *testing.T) {
 			name:    "site link missing url",
 			yaml:    "site:\n  links:\n    - title: Example\n",
 			wantErr: "site.links[0]: url",
+		},
+		{
+			name:    "contributions exclude org contains slash",
+			yaml:    "github:\n  contributions_exclude_orgs:\n    - chainguard-dev/repo\n",
+			wantErr: "github.contributions_exclude_orgs[0]",
+		},
+		{
+			name:    "contributions exclude repo missing slash",
+			yaml:    "github:\n  contributions_exclude_repos:\n    - nixpkgs\n",
+			wantErr: "github.contributions_exclude_repos[0]",
 		},
 	}
 

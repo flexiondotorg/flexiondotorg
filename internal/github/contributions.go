@@ -88,6 +88,8 @@ type contributionCollector struct {
 	cutoffDate        string
 	excludedSet       map[string]bool
 	excludedList      []string
+	excludedRepoSet   map[string]bool
+	excludedRepoList  []string
 	byRepoKind        map[contributionKey]Contribution
 	mergedPRURLs      map[string]bool
 	closedIssueURLs   map[string]bool
@@ -101,6 +103,8 @@ func newContributionCollector(
 	cutoff time.Time,
 	excludedSet map[string]bool,
 	excludedList []string,
+	excludedRepoSet map[string]bool,
+	excludedRepoList []string,
 ) *contributionCollector {
 	return &contributionCollector{
 		username:          username,
@@ -108,6 +112,8 @@ func newContributionCollector(
 		cutoffDate:        cutoff.Format("2006-01-02"),
 		excludedSet:       excludedSet,
 		excludedList:      excludedList,
+		excludedRepoSet:   excludedRepoSet,
+		excludedRepoList:  excludedRepoList,
 		byRepoKind:        make(map[contributionKey]Contribution),
 		mergedPRURLs:      make(map[string]bool),
 		closedIssueURLs:   make(map[string]bool),
@@ -115,6 +121,17 @@ func newContributionCollector(
 		repoMissing:       make(map[string]bool),
 		releaseCandidates: make(map[string]releaseCandidate),
 	}
+}
+
+func (s *contributionCollector) isExcluded(repoFullName string) bool {
+	if isExcludedRepo(repoFullName, s.excludedSet) {
+		return true
+	}
+	if len(s.excludedRepoSet) == 0 {
+		return false
+	}
+	key := strings.ToLower(strings.Trim(strings.TrimSpace(repoFullName), "/"))
+	return s.excludedRepoSet[key]
 }
 
 func (s *contributionCollector) noteReleaseCandidate(repoFullName string, at time.Time) {
@@ -160,12 +177,14 @@ func actionPriority(action string) int {
 // It combines authored merged/open pull requests, authored closed/open issues,
 // direct non-PR PushEvent commits on non-fork repositories, and published
 // releases containing a commit authored by username, excluding repositories
-// owned by excludeOwners, private repositories, and archived repositories.
+// owned by excludeOwners, repositories listed in excludeRepos, private
+// repositories, and archived repositories.
 // Entries are deduplicated by (repository, kind) and sorted newest first.
 func (c *Client) FetchRecentContributions(
 	ctx context.Context,
 	username string,
 	excludeOwners []string,
+	excludeRepos []string,
 	windowDays, limit int,
 ) ([]Contribution, error) {
 	user := strings.TrimSpace(username)
@@ -181,7 +200,8 @@ func (c *Client) FetchRecentContributions(
 
 	cutoff := c.nowUTC().AddDate(0, 0, -windowDays)
 	excludedSet, excludedList := buildExcludedOwners(excludeOwners)
-	state := newContributionCollector(user, cutoff, excludedSet, excludedList)
+	excludedRepoSet, excludedRepoList := buildExcludedRepos(excludeRepos)
+	state := newContributionCollector(user, cutoff, excludedSet, excludedList, excludedRepoSet, excludedRepoList)
 
 	var firstErr error
 	recordErr := func(err error) error {
@@ -224,11 +244,14 @@ func (c *Client) searchContributionIssues(
 	sortField string,
 	errLabel string,
 ) ([]apiSearchIssue, error) {
-	allTerms := make([]string, 0, len(terms)+len(state.excludedList)+3)
+	allTerms := make([]string, 0, len(terms)+len(state.excludedList)+len(state.excludedRepoList)+3)
 	allTerms = append(allTerms, fmt.Sprintf("author:%s", state.username), "is:public", "archived:false")
 	allTerms = append(allTerms, terms...)
 	for _, owner := range state.excludedList {
 		allTerms = append(allTerms, fmt.Sprintf("-user:%s", owner))
+	}
+	for _, repo := range state.excludedRepoList {
+		allTerms = append(allTerms, fmt.Sprintf("-repo:%s", repo))
 	}
 
 	q := url.Values{}
@@ -287,7 +310,7 @@ func (c *Client) collectPRContributions(ctx context.Context, state *contribution
 func (c *Client) processMergedPRs(state *contributionCollector, items []apiSearchIssue) {
 	for _, item := range items {
 		repoName := repoFullNameFromURLs(item.RepositoryURL, item.HTMLURL)
-		if repoName == "" || isExcludedRepo(repoName, state.excludedSet) {
+		if repoName == "" || state.isExcluded(repoName) {
 			continue
 		}
 		occurredAt := mergedTimestamp(item)
@@ -313,7 +336,7 @@ func (c *Client) processMergedPRs(state *contributionCollector, items []apiSearc
 func (c *Client) processOpenPRs(state *contributionCollector, items []apiSearchIssue) {
 	for _, item := range items {
 		repoName := repoFullNameFromURLs(item.RepositoryURL, item.HTMLURL)
-		if repoName == "" || isExcludedRepo(repoName, state.excludedSet) {
+		if repoName == "" || state.isExcluded(repoName) {
 			continue
 		}
 		if key := strings.ToLower(strings.TrimSpace(item.HTMLURL)); key != "" && state.mergedPRURLs[key] {
@@ -376,7 +399,7 @@ func (c *Client) collectIssueContributions(ctx context.Context, state *contribut
 func (c *Client) processClosedIssues(state *contributionCollector, items []apiSearchIssue) {
 	for _, item := range items {
 		repoName := repoFullNameFromURLs(item.RepositoryURL, item.HTMLURL)
-		if repoName == "" || isExcludedRepo(repoName, state.excludedSet) {
+		if repoName == "" || state.isExcluded(repoName) {
 			continue
 		}
 		if item.ClosedAt == nil || item.ClosedAt.IsZero() || item.ClosedAt.Before(state.cutoff) {
@@ -400,7 +423,7 @@ func (c *Client) processClosedIssues(state *contributionCollector, items []apiSe
 func (c *Client) processOpenIssues(state *contributionCollector, items []apiSearchIssue) {
 	for _, item := range items {
 		repoName := repoFullNameFromURLs(item.RepositoryURL, item.HTMLURL)
-		if repoName == "" || isExcludedRepo(repoName, state.excludedSet) {
+		if repoName == "" || state.isExcluded(repoName) {
 			continue
 		}
 		if key := strings.ToLower(strings.TrimSpace(item.HTMLURL)); key != "" && state.closedIssueURLs[key] {
@@ -490,7 +513,7 @@ func appendExternalPushEvents(
 		}
 		repoName := strings.TrimSpace(ev.Repo.Name)
 		headSHA := strings.TrimSpace(ev.Payload.Head)
-		if repoName == "" || headSHA == "" || isExcludedRepo(repoName, state.excludedSet) {
+		if repoName == "" || headSHA == "" || state.isExcluded(repoName) {
 			continue
 		}
 		key := strings.ToLower(repoName)
@@ -902,6 +925,20 @@ func buildExcludedOwners(excludeOwners []string) (map[string]bool, []string) {
 		}
 		excluded[owner] = true
 		ordered = append(ordered, owner)
+	}
+	return excluded, ordered
+}
+
+func buildExcludedRepos(excludeRepos []string) (map[string]bool, []string) {
+	excluded := make(map[string]bool, len(excludeRepos))
+	ordered := make([]string, 0, len(excludeRepos))
+	for _, raw := range excludeRepos {
+		repo := strings.ToLower(strings.Trim(strings.TrimSpace(raw), "/"))
+		if repo == "" || !strings.Contains(repo, "/") || excluded[repo] {
+			continue
+		}
+		excluded[repo] = true
+		ordered = append(ordered, repo)
 	}
 	return excluded, ordered
 }

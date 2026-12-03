@@ -156,11 +156,13 @@ type ProfileData struct {
 
 // ProfileOptions configures optional inputs for FetchProfile.
 type ProfileOptions struct {
-	Orgs                    []string
-	MaxItems                int
-	ContributionsWindowDays int
-	FallbackSponsors        []Sponsor
-	ExtraReleaseRepos       []string
+	Orgs                      []string
+	MaxItems                  int
+	ContributionsWindowDays   int
+	ContributionsExcludeOrgs  []string
+	ContributionsExcludeRepos []string
+	FallbackSponsors          []Sponsor
+	ExtraReleaseRepos         []string
 }
 
 type apiUser struct {
@@ -1020,11 +1022,12 @@ func (c *Client) FetchProfile(
 		return nil, err
 	}
 
-	excludeOwners := make([]string, 0, 1+len(opts.Orgs))
+	excludeOwners := make([]string, 0, 1+len(opts.Orgs)+len(opts.ContributionsExcludeOrgs))
 	excludeOwners = append(excludeOwners, username)
 	excludeOwners = append(excludeOwners, opts.Orgs...)
+	excludeOwners = append(excludeOwners, opts.ContributionsExcludeOrgs...)
 
-	contributions, err := c.FetchRecentContributions(ctx, username, excludeOwners, windowDays, maxItems)
+	contributions, err := c.FetchRecentContributions(ctx, username, excludeOwners, opts.ContributionsExcludeRepos, windowDays, maxItems)
 	if err != nil {
 		return nil, err
 	}

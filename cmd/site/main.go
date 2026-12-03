@@ -366,11 +366,13 @@ func fetchGitHubProfile(
 	}
 
 	profile, err := ghClient.FetchProfile(ctx, cfg.GitHub.Username, gh.ProfileOptions{
-		Orgs:                    cfg.GitHub.Orgs,
-		MaxItems:                cfg.GitHub.MaxItems,
-		ContributionsWindowDays: cfg.GitHub.ContributionsWindowDays,
-		FallbackSponsors:        fallback,
-		ExtraReleaseRepos:       extraReleaseRepos,
+		Orgs:                      cfg.GitHub.Orgs,
+		MaxItems:                  cfg.GitHub.MaxItems,
+		ContributionsWindowDays:   cfg.GitHub.ContributionsWindowDays,
+		ContributionsExcludeOrgs:  cfg.GitHub.ContributionsExcludeOrgs,
+		ContributionsExcludeRepos: cfg.GitHub.ContributionsExcludeRepos,
+		FallbackSponsors:          fallback,
+		ExtraReleaseRepos:         extraReleaseRepos,
 	})
 	if err != nil {
 		fmt.Fprintf(stderr, "warning: github profile fetch failed: %v\n", err)
