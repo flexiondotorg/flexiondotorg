@@ -105,7 +105,7 @@ Set `discord.enabled: true` with either `invite_code` or `guild_id` and a join `
 
 ### GitHub statistics, exclusions, and sponsors
 
-Set `github.username` plus optional `orgs` to aggregate deduplicated stars, commits, pull requests, issues, and followers. Add your own user and organisation names to `exclude_owners` so Community Contributions and Starred list only external repositories.
+Set `github.username` plus optional `orgs` to aggregate deduplicated stars, commits, pull requests, issues, and followers. Add your own user and organisation names to `exclude_owners` so Community Contributions lists only external repositories.
 
 Vitrine reads active and past GitHub Sponsors from the public HTML partials on GitHub Sponsors. Set `github.sponsors_url` and an optional `github.sponsors_fallback` list for resilience.
 
