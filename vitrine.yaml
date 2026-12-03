@@ -43,10 +43,14 @@ github:
     - "noughtylinux"
     - "Oval-Tutu"
     - "quickemu-project"
+    - "the-cauldron"
     - "ubuntu-mate"
     - "wimpysworld"
   max_items: 5
   contributions_window_days: 365
+  contributions_exclude_orgs:
+    - "chainguard-dev"
+  contributions_exclude_repos: []
   sponsors_url: "https://github.com/sponsors/flexiondotorg"
   sponsors_fallback: []
 

@@ -163,12 +163,14 @@ type SponsorConfig struct {
 
 // GitHubConfig configures GitHub REST data fetching and sponsor fallbacks.
 type GitHubConfig struct {
-	Username                string          `yaml:"username"`
-	Orgs                    []string        `yaml:"orgs"`
-	MaxItems                int             `yaml:"max_items"`
-	ContributionsWindowDays int             `yaml:"contributions_window_days"`
-	SponsorsURL             string          `yaml:"sponsors_url"`
-	SponsorsFallback        []SponsorConfig `yaml:"sponsors_fallback"`
+	Username                  string          `yaml:"username"`
+	Orgs                      []string        `yaml:"orgs"`
+	MaxItems                  int             `yaml:"max_items"`
+	ContributionsWindowDays   int             `yaml:"contributions_window_days"`
+	ContributionsExcludeOrgs  []string        `yaml:"contributions_exclude_orgs"`
+	ContributionsExcludeRepos []string        `yaml:"contributions_exclude_repos"`
+	SponsorsURL               string          `yaml:"sponsors_url"`
+	SponsorsFallback          []SponsorConfig `yaml:"sponsors_fallback"`
 }
 
 // HaberdasherConfig configures Haberdasher project and repository manifest fetching.
@@ -524,6 +526,16 @@ func (c *Config) applyGitHubDefaultsAndValidate() error {
 		c.GitHub.ContributionsWindowDays = defaultContributionsWindowDays
 	}
 	c.GitHub.Username = strings.TrimSpace(c.GitHub.Username)
+	orgs, err := cleanContributionExcludeOrgs(c.GitHub.ContributionsExcludeOrgs)
+	if err != nil {
+		return err
+	}
+	c.GitHub.ContributionsExcludeOrgs = orgs
+	repos, err := cleanContributionExcludeRepos(c.GitHub.ContributionsExcludeRepos)
+	if err != nil {
+		return err
+	}
+	c.GitHub.ContributionsExcludeRepos = repos
 	c.GitHub.SponsorsURL = strings.TrimSpace(c.GitHub.SponsorsURL)
 	if c.GitHub.SponsorsURL == "" && c.GitHub.Username != "" {
 		c.GitHub.SponsorsURL = "https://github.com/sponsors/" + c.GitHub.Username
@@ -539,6 +551,43 @@ func (c *Config) applyGitHubDefaultsAndValidate() error {
 		}
 	}
 	return nil
+}
+
+func cleanContributionExcludeOrgs(rawOrgs []string) ([]string, error) {
+	if len(rawOrgs) == 0 {
+		return rawOrgs, nil
+	}
+	cleaned := make([]string, 0, len(rawOrgs))
+	for i, raw := range rawOrgs {
+		org := strings.TrimSpace(raw)
+		if org == "" {
+			continue
+		}
+		if strings.Contains(org, "/") || strings.ContainsAny(org, " \t") {
+			return nil, fmt.Errorf("github.contributions_exclude_orgs[%d]: expected organisation login without '/' or whitespace: %q", i, org)
+		}
+		cleaned = append(cleaned, org)
+	}
+	return cleaned, nil
+}
+
+func cleanContributionExcludeRepos(rawRepos []string) ([]string, error) {
+	if len(rawRepos) == 0 {
+		return rawRepos, nil
+	}
+	cleaned := make([]string, 0, len(rawRepos))
+	for i, raw := range rawRepos {
+		repo := strings.TrimSpace(raw)
+		if repo == "" {
+			continue
+		}
+		parts := strings.Split(repo, "/")
+		if len(parts) != 2 || parts[0] == "" || parts[1] == "" || strings.ContainsAny(repo, " \t") {
+			return nil, fmt.Errorf("github.contributions_exclude_repos[%d]: expected owner/repo format: %q", i, repo)
+		}
+		cleaned = append(cleaned, repo)
+	}
+	return cleaned, nil
 }
 
 func (c *Config) applyHaberdasherDefaultsAndValidate() error {
