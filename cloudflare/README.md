@@ -26,11 +26,9 @@ just cloudflare-apply
 
 The `wimpys-world` Worker and its custom domain stay with Wrangler, because Workers Builds deploys them from `wrangler.jsonc`. Recreate them with `just publish`.
 
-## Secrets
+## State
 
-The recipes read `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` from `~/.config/sops-nix/secrets/`, which Home Manager renders from sops in `wimpysworld/nix-config`. They derive the state bucket's S3 credentials from the token: the access key is the token ID, and the secret is the SHA-256 of the token value.
-
-State lives in the private `wimpysworld-tofu-state` R2 bucket under `flexiondotorg/terraform.tfstate`. It is not encrypted client-side, because it holds nothing that the API token cannot already read.
+The recipes use the workstation's Cloudflare credentials from `wimpysworld/nix-config`, and keep state in the private `wimpysworld-tofu-state` bucket under `flexiondotorg/`.
 
 ## History
 
