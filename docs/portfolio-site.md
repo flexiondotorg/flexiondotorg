@@ -4,11 +4,7 @@ The portfolio site at `https://wimpys.world` is a static web application hosted 
 
 ## Hosting and security
 
-Cloudflare Workers Static Assets serves the site from `flexiondotorg/flexiondotorg` via `wrangler.jsonc` with custom domain `wimpys.world`. Domain Name System (DNS) records and edge redirects live in Cloudflare:
-
-- Worker Custom Domain `wimpys.world` binds a proxied `AAAA 100::` record to Worker `wimpys-world` with Cloudflare-managed TLS.
-- A proxied `AAAA 100::` record for `www.wimpys.world` pairs with a Cloudflare 301 Redirect Rule forwarding `https://www.wimpys.world<path>` to `https://wimpys.world<path>` with query strings preserved.
-- Cloudflare Redirect Rules permanently redirect `wimpysworld.link` (and `www.wimpysworld.link`) to `https://links.wimpys.world`, and `links.wimpys.world` to `https://wimpys.world/#links`, opening the site directly on the `Links` deck.
+Cloudflare Workers Static Assets serves the site from `flexiondotorg/flexiondotorg` via `wrangler.jsonc` with custom domain `wimpys.world`. Worker Custom Domain `wimpys.world` binds a proxied `AAAA 100::` record to Worker `wimpys-world` with Cloudflare-managed TLS. OpenTofu manages the `wimpys.world`, `wimpysworld.info`, `wimpysworld.link`, and `wimpysworld.io` redirect rules, see [`cloudflare/README.md`](../cloudflare/README.md).
 - Six legacy domains (`wimpysworld.com`, `wimpress.com`, `flexion.org`, `wimpress.org`, `wimpress.io`, and `wimpress.co.uk`) redirect `/projects*` to `https://wimpys.world/#projects` and retired root paths to `https://wimpys.world/` via Cloudflare Redirect Rules managed in `flexiondotorg/blog`.
 
 Deployments use zero GitHub Personal Access Tokens (PATs) and zero GitHub repository secrets. Cloudflare Workers Builds manages its own GitHub App connection and Cloudflare API token for automatic `main` deploys and non-production branch previews, while `just publish` provides a local Wrangler escape hatch.

@@ -50,6 +50,7 @@
                 gh
                 just
                 miniserve
+                opentofu
               ]
               ++ import ./nix/loader.nix { inherit pkgs; };
           };
