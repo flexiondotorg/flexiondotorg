@@ -1,0 +1,396 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="98" viewBox="0 0 840 98" role="img" aria-label="GitHub statistics">
+<defs>
+  <linearGradient id="card-bg" x1="0%" y1="0%" x2="0%" y2="100%">
+    <stop offset="0%" stop-color="#1e1e2e"/>
+    <stop offset="100%" stop-color="#181825"/>
+  </linearGradient>
+  <linearGradient id="cat-accent" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" stop-color="#cba6f7"/>
+    <stop offset="50%" stop-color="#89b4fa"/>
+    <stop offset="100%" stop-color="#94e2d5"/>
+  </linearGradient>
+  <linearGradient id="cat-aurora" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" stop-color="#f5c2e7"/>
+    <stop offset="25%" stop-color="#cba6f7"/>
+    <stop offset="50%" stop-color="#89b4fa"/>
+    <stop offset="75%" stop-color="#94e2d5"/>
+    <stop offset="100%" stop-color="#a6e3a1"/>
+  </linearGradient>
+  <linearGradient id="cat-sheen" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+    <stop offset="32%" stop-color="#cba6f7" stop-opacity="0.14"/>
+    <stop offset="50%" stop-color="#ffffff" stop-opacity="0.34"/>
+    <stop offset="68%" stop-color="#cba6f7" stop-opacity="0.14"/>
+    <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="cat-glint" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" stop-color="#cba6f7" stop-opacity="0"/>
+    <stop offset="18%" stop-color="#cba6f7" stop-opacity="0.15"/>
+    <stop offset="38%" stop-color="#cba6f7" stop-opacity="0.72"/>
+    <stop offset="50%" stop-color="#ffffff" stop-opacity="0.92"/>
+    <stop offset="62%" stop-color="#94e2d5" stop-opacity="0.72"/>
+    <stop offset="82%" stop-color="#94e2d5" stop-opacity="0.15"/>
+    <stop offset="100%" stop-color="#94e2d5" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="glint-edge-fade" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" stop-color="black"/>
+    <stop offset="6%" stop-color="white"/>
+    <stop offset="94%" stop-color="white"/>
+    <stop offset="100%" stop-color="black"/>
+  </linearGradient>
+  <clipPath id="stats-top-clip">
+    <rect x="12" y="0" width="816" height="3.5"/>
+  </clipPath>
+  <mask id="stats-glint-mask" maskUnits="userSpaceOnUse" x="12" y="0" width="816" height="4">
+    <rect x="12" y="0" width="816" height="4" fill="url(#glint-edge-fade)"/>
+  </mask>
+  <clipPath id="stats-odo-clip-0">
+    <rect x="6" y="31" width="156" height="30"/>
+  </clipPath>
+  <clipPath id="stats-odo-clip-1">
+    <rect x="174" y="31" width="156" height="30"/>
+  </clipPath>
+  <clipPath id="stats-odo-clip-2">
+    <rect x="342" y="31" width="156" height="30"/>
+  </clipPath>
+  <clipPath id="stats-odo-clip-3">
+    <rect x="510" y="31" width="156" height="30"/>
+  </clipPath>
+  <clipPath id="stats-odo-clip-4">
+    <rect x="678" y="31" width="156" height="30"/>
+  </clipPath>
+</defs>
+<style>
+  @keyframes vitrine-stats-glint {
+    0% { transform: translateX(-190px); opacity: 0; }
+    12% { opacity: 1; }
+    68% { transform: translateX(860px); opacity: 1; }
+    80%, 100% { transform: translateX(860px); opacity: 0; }
+  }
+  @keyframes vitrine-stat-pulse {
+    0%, 100% { transform: scale(0.88); opacity: 0.55; }
+    50% { transform: scale(1.22); opacity: 1; }
+  }
+  @keyframes vitrine-stat-dot-ring {
+    0% { transform: scale(1); opacity: 0.92; }
+    0.45% { transform: scale(2.35); opacity: 0.55; }
+    1.33% { transform: scale(3.0); opacity: 0; }
+    1.34%, 100% { transform: scale(1); opacity: 0; }
+  }
+  @keyframes vitrine-stat-dot-flash {
+    0% { transform: scale(0.8); opacity: 0.88; }
+    0.85% { transform: scale(1.45); opacity: 0; }
+    0.86%, 100% { transform: scale(0.8); opacity: 0; }
+  }
+  @keyframes vitrine-odo-0 {
+    0%, 1.00% { transform: translateY(480px); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+    8.17% { transform: translateY(0px); }
+    95.33% { transform: translateY(0px); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    98.67% { transform: translateY(480px); }
+    100% { transform: translateY(480px); }
+  }
+  .vitrine-odo-0 {
+    animation: vitrine-odo-0 60s linear infinite;
+  }
+  @keyframes vitrine-odo-1 {
+    0%, 1.00% { transform: translateY(480px); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+    10.00% { transform: translateY(0px); }
+    95.33% { transform: translateY(0px); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    98.67% { transform: translateY(480px); }
+    100% { transform: translateY(480px); }
+  }
+  .vitrine-odo-1 {
+    animation: vitrine-odo-1 60s linear infinite;
+  }
+  @keyframes vitrine-odo-2 {
+    0%, 1.00% { transform: translateY(480px); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+    6.50% { transform: translateY(0px); }
+    95.33% { transform: translateY(0px); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    98.67% { transform: translateY(480px); }
+    100% { transform: translateY(480px); }
+  }
+  .vitrine-odo-2 {
+    animation: vitrine-odo-2 60s linear infinite;
+  }
+  @keyframes vitrine-odo-3 {
+    0%, 1.00% { transform: translateY(480px); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+    5.00% { transform: translateY(0px); }
+    95.33% { transform: translateY(0px); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    98.67% { transform: translateY(480px); }
+    100% { transform: translateY(480px); }
+  }
+  .vitrine-odo-3 {
+    animation: vitrine-odo-3 60s linear infinite;
+  }
+  @keyframes vitrine-odo-4 {
+    0%, 1.00% { transform: translateY(480px); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+    3.67% { transform: translateY(0px); }
+    95.33% { transform: translateY(0px); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+    98.67% { transform: translateY(480px); }
+    100% { transform: translateY(480px); }
+  }
+  .vitrine-odo-4 {
+    animation: vitrine-odo-4 60s linear infinite;
+  }
+  @keyframes vitrine-sparkle-0 {
+    0% { transform: translate(0px, 0px) scale(0.2) rotate(0deg); opacity: 0; }
+    0.24% { transform: translate(-4.95px, -3.85px) scale(1.15) rotate(25deg); opacity: 1; }
+    0.75% { transform: translate(-8.10px, -6.30px) scale(0.9) rotate(55deg); opacity: 0.78; }
+    1.33% { transform: translate(-9px, -7px) scale(0.35) rotate(80deg); opacity: 0; }
+    1.34%, 100% { transform: translate(0px, 0px) scale(0.2) rotate(0deg); opacity: 0; }
+  }
+  .vitrine-sparkle-0 {
+    animation: vitrine-sparkle-0 60s ease-out infinite;
+  }
+  @keyframes vitrine-sparkle-1 {
+    0% { transform: translate(0px, 0px) scale(0.2) rotate(0deg); opacity: 0; }
+    0.24% { transform: translate(4.95px, -3.85px) scale(1.15) rotate(25deg); opacity: 1; }
+    0.75% { transform: translate(8.10px, -6.30px) scale(0.9) rotate(55deg); opacity: 0.78; }
+    1.33% { transform: translate(9px, -7px) scale(0.35) rotate(80deg); opacity: 0; }
+    1.34%, 100% { transform: translate(0px, 0px) scale(0.2) rotate(0deg); opacity: 0; }
+  }
+  .vitrine-sparkle-1 {
+    animation: vitrine-sparkle-1 60s ease-out infinite;
+  }
+  @keyframes vitrine-sparkle-2 {
+    0% { transform: translate(0px, 0px) scale(0.2) rotate(0deg); opacity: 0; }
+    0.24% { transform: translate(-6.05px, -0.55px) scale(1.15) rotate(25deg); opacity: 1; }
+    0.75% { transform: translate(-9.90px, -0.90px) scale(0.9) rotate(55deg); opacity: 0.78; }
+    1.33% { transform: translate(-11px, -1px) scale(0.35) rotate(80deg); opacity: 0; }
+    1.34%, 100% { transform: translate(0px, 0px) scale(0.2) rotate(0deg); opacity: 0; }
+  }
+  .vitrine-sparkle-2 {
+    animation: vitrine-sparkle-2 60s ease-out infinite;
+  }
+  @keyframes vitrine-sparkle-3 {
+    0% { transform: translate(0px, 0px) scale(0.2) rotate(0deg); opacity: 0; }
+    0.24% { transform: translate(6.05px, 0.55px) scale(1.15) rotate(25deg); opacity: 1; }
+    0.75% { transform: translate(9.90px, 0.90px) scale(0.9) rotate(55deg); opacity: 0.78; }
+    1.33% { transform: translate(11px, 1px) scale(0.35) rotate(80deg); opacity: 0; }
+    1.34%, 100% { transform: translate(0px, 0px) scale(0.2) rotate(0deg); opacity: 0; }
+  }
+  .vitrine-sparkle-3 {
+    animation: vitrine-sparkle-3 60s ease-out infinite;
+  }
+  @keyframes vitrine-sparkle-4 {
+    0% { transform: translate(0px, 0px) scale(0.2) rotate(0deg); opacity: 0; }
+    0.24% { transform: translate(-4.40px, 3.30px) scale(1.15) rotate(25deg); opacity: 1; }
+    0.75% { transform: translate(-7.20px, 5.40px) scale(0.9) rotate(55deg); opacity: 0.78; }
+    1.33% { transform: translate(-8px, 6px) scale(0.35) rotate(80deg); opacity: 0; }
+    1.34%, 100% { transform: translate(0px, 0px) scale(0.2) rotate(0deg); opacity: 0; }
+  }
+  .vitrine-sparkle-4 {
+    animation: vitrine-sparkle-4 60s ease-out infinite;
+  }
+  @keyframes vitrine-sparkle-5 {
+    0% { transform: translate(0px, 0px) scale(0.2) rotate(0deg); opacity: 0; }
+    0.24% { transform: translate(4.40px, 3.30px) scale(1.15) rotate(25deg); opacity: 1; }
+    0.75% { transform: translate(7.20px, 5.40px) scale(0.9) rotate(55deg); opacity: 0.78; }
+    1.33% { transform: translate(8px, 6px) scale(0.35) rotate(80deg); opacity: 0; }
+    1.34%, 100% { transform: translate(0px, 0px) scale(0.2) rotate(0deg); opacity: 0; }
+  }
+  .vitrine-sparkle-5 {
+    animation: vitrine-sparkle-5 60s ease-out infinite;
+  }
+  .vitrine-stats-glint {
+    animation: vitrine-stats-glint 5s ease-in-out infinite;
+  }
+  .vitrine-stat-dot {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: vitrine-stat-pulse 3.6s ease-in-out infinite;
+  }
+  .vitrine-stat-dot-ring {
+    transform-box: fill-box;
+    transform-origin: center;
+    opacity: 0;
+    animation: vitrine-stat-dot-ring 60s ease-out infinite;
+  }
+  .vitrine-stat-dot-flash {
+    transform-box: fill-box;
+    transform-origin: center;
+    opacity: 0;
+    animation: vitrine-stat-dot-flash 60s ease-out infinite;
+  }
+  .vitrine-stat-sparkle {
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; }
+    .vitrine-odo-track { transform: translateY(0) !important; opacity: 1 !important; }
+    .vitrine-stat-sparkle,
+    .vitrine-stat-dot-ring,
+    .vitrine-stat-dot-flash { opacity: 0 !important; }
+  }
+</style>
+
+<!-- Single 1.5px Catppuccin gradient outer border -->
+<rect x="1" y="1" width="838" height="96" rx="12" fill="url(#card-bg)" stroke="url(#cat-accent)" stroke-width="1.5"/>
+
+<!-- Bright animated Catppuccin light glint along top edge -->
+<g clip-path="url(#stats-top-clip)" mask="url(#stats-glint-mask)">
+  <rect x="0" y="0.25" width="170" height="2.5" rx="1.25" fill="url(#cat-glint)" class="vitrine-stats-glint"/>
+</g>
+
+<g>
+  <circle cx="84" cy="22" r="3.4" fill="#f9e2af" class="vitrine-stat-dot-ring" style="animation-delay:4.90s"/>
+  <circle cx="84" cy="22" r="3.4" fill="#f9e2af" class="vitrine-stat-dot" style="animation-delay:0s"/>
+  <circle cx="84" cy="22" r="4.2" fill="#ffffff" class="vitrine-stat-dot-flash" style="animation-delay:4.90s"/>
+  <g clip-path="url(#stats-odo-clip-0)">
+    <g class="vitrine-odo-track vitrine-odo-0">
+      <text x="84" y="-426" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">0</text>
+      <text x="84" y="-396" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">1,647</text>
+      <text x="84" y="-366" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">3,294</text>
+      <text x="84" y="-336" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">4,942</text>
+      <text x="84" y="-306" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">6,589</text>
+      <text x="84" y="-276" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">8,236</text>
+      <text x="84" y="-246" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">9,883</text>
+      <text x="84" y="-216" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">11,530</text>
+      <text x="84" y="-186" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">13,178</text>
+      <text x="84" y="-156" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">14,825</text>
+      <text x="84" y="-126" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">16,472</text>
+      <text x="84" y="-96" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">18,119</text>
+      <text x="84" y="-66" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">19,766</text>
+      <text x="84" y="-36" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">21,413</text>
+      <text x="84" y="-6" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">23,061</text>
+      <text x="84" y="24" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">24,708</text>
+      <text x="84" y="54" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">26,355</text>
+    </g>
+  </g>
+  <g transform="translate(45.95,33)"><path d="M0 -3.60 L1.15 -1.15 L3.60 0 L1.15 1.15 L0 3.60 L-1.15 1.15 L-3.60 0 L-1.15 -1.15 Z" fill="#f9e2af" class="vitrine-stat-sparkle vitrine-sparkle-0" style="animation-delay:4.90s"/></g>
+  <g transform="translate(122.05,34)"><path d="M0 -3.40 L1.10 -1.10 L3.40 0 L1.10 1.10 L0 3.40 L-1.10 1.10 L-3.40 0 L-1.10 -1.10 Z" fill="#f9e2af" class="vitrine-stat-sparkle vitrine-sparkle-1" style="animation-delay:4.90s"/></g>
+  <g transform="translate(36.67,47)"><path d="M0 -2.80 L0.90 -0.90 L2.80 0 L0.90 0.90 L0 2.80 L-0.90 0.90 L-2.80 0 L-0.90 -0.90 Z" fill="#f9e2af" class="vitrine-stat-sparkle vitrine-sparkle-2" style="animation-delay:4.90s"/></g>
+  <g transform="translate(131.33,48)"><path d="M0 -3 L0.95 -0.95 L3 0 L0.95 0.95 L0 3 L-0.95 0.95 L-3 0 L-0.95 -0.95 Z" fill="#f9e2af" class="vitrine-stat-sparkle vitrine-sparkle-3" style="animation-delay:4.90s"/></g>
+  <g transform="translate(51.52,59)"><path d="M0 -2.60 L0.85 -0.85 L2.60 0 L0.85 0.85 L0 2.60 L-0.85 0.85 L-2.60 0 L-0.85 -0.85 Z" fill="#f9e2af" class="vitrine-stat-sparkle vitrine-sparkle-4" style="animation-delay:4.90s"/></g>
+  <g transform="translate(119.26,58)"><path d="M0 -3.10 L1 -1 L3.10 0 L1 1 L0 3.10 L-1 1 L-3.10 0 L-1 -1 Z" fill="#f9e2af" class="vitrine-stat-sparkle vitrine-sparkle-5" style="animation-delay:4.90s"/></g>
+  <text x="84" y="76" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600" letter-spacing="1.4" fill="#a6adc8">STARS</text>
+</g><line x1="168" y1="22" x2="168" y2="76" stroke="#45475a" stroke-width="1"/><g>
+  <circle cx="252" cy="22" r="3.4" fill="#a6e3a1" class="vitrine-stat-dot-ring" style="animation-delay:6s"/>
+  <circle cx="252" cy="22" r="3.4" fill="#a6e3a1" class="vitrine-stat-dot" style="animation-delay:0.45s"/>
+  <circle cx="252" cy="22" r="4.2" fill="#ffffff" class="vitrine-stat-dot-flash" style="animation-delay:6s"/>
+  <g clip-path="url(#stats-odo-clip-1)">
+    <g class="vitrine-odo-track vitrine-odo-1">
+      <text x="252" y="-426" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">0</text>
+      <text x="252" y="-396" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">3,150</text>
+      <text x="252" y="-366" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">6,299</text>
+      <text x="252" y="-336" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">9,449</text>
+      <text x="252" y="-306" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">12,598</text>
+      <text x="252" y="-276" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">15,748</text>
+      <text x="252" y="-246" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">18,897</text>
+      <text x="252" y="-216" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">22,047</text>
+      <text x="252" y="-186" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">25,196</text>
+      <text x="252" y="-156" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">28,346</text>
+      <text x="252" y="-126" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">31,495</text>
+      <text x="252" y="-96" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">34,645</text>
+      <text x="252" y="-66" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">37,794</text>
+      <text x="252" y="-36" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">40,944</text>
+      <text x="252" y="-6" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">44,093</text>
+      <text x="252" y="24" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">47,243</text>
+      <text x="252" y="54" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">50,392</text>
+    </g>
+  </g>
+  <g transform="translate(213.95,33)"><path d="M0 -3.60 L1.15 -1.15 L3.60 0 L1.15 1.15 L0 3.60 L-1.15 1.15 L-3.60 0 L-1.15 -1.15 Z" fill="#a6e3a1" class="vitrine-stat-sparkle vitrine-sparkle-0" style="animation-delay:6s"/></g>
+  <g transform="translate(290.05,34)"><path d="M0 -3.40 L1.10 -1.10 L3.40 0 L1.10 1.10 L0 3.40 L-1.10 1.10 L-3.40 0 L-1.10 -1.10 Z" fill="#a6e3a1" class="vitrine-stat-sparkle vitrine-sparkle-1" style="animation-delay:6s"/></g>
+  <g transform="translate(204.67,47)"><path d="M0 -2.80 L0.90 -0.90 L2.80 0 L0.90 0.90 L0 2.80 L-0.90 0.90 L-2.80 0 L-0.90 -0.90 Z" fill="#a6e3a1" class="vitrine-stat-sparkle vitrine-sparkle-2" style="animation-delay:6s"/></g>
+  <g transform="translate(299.33,48)"><path d="M0 -3 L0.95 -0.95 L3 0 L0.95 0.95 L0 3 L-0.95 0.95 L-3 0 L-0.95 -0.95 Z" fill="#a6e3a1" class="vitrine-stat-sparkle vitrine-sparkle-3" style="animation-delay:6s"/></g>
+  <g transform="translate(219.52,59)"><path d="M0 -2.60 L0.85 -0.85 L2.60 0 L0.85 0.85 L0 2.60 L-0.85 0.85 L-2.60 0 L-0.85 -0.85 Z" fill="#a6e3a1" class="vitrine-stat-sparkle vitrine-sparkle-4" style="animation-delay:6s"/></g>
+  <g transform="translate(287.26,58)"><path d="M0 -3.10 L1 -1 L3.10 0 L1 1 L0 3.10 L-1 1 L-3.10 0 L-1 -1 Z" fill="#a6e3a1" class="vitrine-stat-sparkle vitrine-sparkle-5" style="animation-delay:6s"/></g>
+  <text x="252" y="76" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600" letter-spacing="1.4" fill="#a6adc8">COMMITS</text>
+</g><line x1="336" y1="22" x2="336" y2="76" stroke="#45475a" stroke-width="1"/><g>
+  <circle cx="420" cy="22" r="3.4" fill="#cba6f7" class="vitrine-stat-dot-ring" style="animation-delay:3.90s"/>
+  <circle cx="420" cy="22" r="3.4" fill="#cba6f7" class="vitrine-stat-dot" style="animation-delay:0.90s"/>
+  <circle cx="420" cy="22" r="4.2" fill="#ffffff" class="vitrine-stat-dot-flash" style="animation-delay:3.90s"/>
+  <g clip-path="url(#stats-odo-clip-2)">
+    <g class="vitrine-odo-track vitrine-odo-2">
+      <text x="420" y="-426" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">0</text>
+      <text x="420" y="-396" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">160</text>
+      <text x="420" y="-366" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">321</text>
+      <text x="420" y="-336" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">481</text>
+      <text x="420" y="-306" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">642</text>
+      <text x="420" y="-276" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">802</text>
+      <text x="420" y="-246" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">963</text>
+      <text x="420" y="-216" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">1,123</text>
+      <text x="420" y="-186" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">1,284</text>
+      <text x="420" y="-156" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">1,444</text>
+      <text x="420" y="-126" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">1,604</text>
+      <text x="420" y="-96" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">1,765</text>
+      <text x="420" y="-66" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">1,925</text>
+      <text x="420" y="-36" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">2,086</text>
+      <text x="420" y="-6" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">2,246</text>
+      <text x="420" y="24" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">2,407</text>
+      <text x="420" y="54" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">2,567</text>
+    </g>
+  </g>
+  <g transform="translate(387.20,33)"><path d="M0 -3.60 L1.15 -1.15 L3.60 0 L1.15 1.15 L0 3.60 L-1.15 1.15 L-3.60 0 L-1.15 -1.15 Z" fill="#cba6f7" class="vitrine-stat-sparkle vitrine-sparkle-0" style="animation-delay:3.90s"/></g>
+  <g transform="translate(452.80,34)"><path d="M0 -3.40 L1.10 -1.10 L3.40 0 L1.10 1.10 L0 3.40 L-1.10 1.10 L-3.40 0 L-1.10 -1.10 Z" fill="#cba6f7" class="vitrine-stat-sparkle vitrine-sparkle-1" style="animation-delay:3.90s"/></g>
+  <g transform="translate(379.20,47)"><path d="M0 -2.80 L0.90 -0.90 L2.80 0 L0.90 0.90 L0 2.80 L-0.90 0.90 L-2.80 0 L-0.90 -0.90 Z" fill="#cba6f7" class="vitrine-stat-sparkle vitrine-sparkle-2" style="animation-delay:3.90s"/></g>
+  <g transform="translate(460.80,48)"><path d="M0 -3 L0.95 -0.95 L3 0 L0.95 0.95 L0 3 L-0.95 0.95 L-3 0 L-0.95 -0.95 Z" fill="#cba6f7" class="vitrine-stat-sparkle vitrine-sparkle-3" style="animation-delay:3.90s"/></g>
+  <g transform="translate(392,59)"><path d="M0 -2.60 L0.85 -0.85 L2.60 0 L0.85 0.85 L0 2.60 L-0.85 0.85 L-2.60 0 L-0.85 -0.85 Z" fill="#cba6f7" class="vitrine-stat-sparkle vitrine-sparkle-4" style="animation-delay:3.90s"/></g>
+  <g transform="translate(450.40,58)"><path d="M0 -3.10 L1 -1 L3.10 0 L1 1 L0 3.10 L-1 1 L-3.10 0 L-1 -1 Z" fill="#cba6f7" class="vitrine-stat-sparkle vitrine-sparkle-5" style="animation-delay:3.90s"/></g>
+  <text x="420" y="76" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600" letter-spacing="1.4" fill="#a6adc8">PULL REQUESTS</text>
+</g><line x1="504" y1="22" x2="504" y2="76" stroke="#45475a" stroke-width="1"/><g>
+  <circle cx="588" cy="22" r="3.4" fill="#fab387" class="vitrine-stat-dot-ring" style="animation-delay:3s"/>
+  <circle cx="588" cy="22" r="3.4" fill="#fab387" class="vitrine-stat-dot" style="animation-delay:1.35s"/>
+  <circle cx="588" cy="22" r="4.2" fill="#ffffff" class="vitrine-stat-dot-flash" style="animation-delay:3s"/>
+  <g clip-path="url(#stats-odo-clip-3)">
+    <g class="vitrine-odo-track vitrine-odo-3">
+      <text x="588" y="-426" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">0</text>
+      <text x="588" y="-396" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">143</text>
+      <text x="588" y="-366" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">286</text>
+      <text x="588" y="-336" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">428</text>
+      <text x="588" y="-306" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">571</text>
+      <text x="588" y="-276" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">714</text>
+      <text x="588" y="-246" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">857</text>
+      <text x="588" y="-216" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">1,000</text>
+      <text x="588" y="-186" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">1,143</text>
+      <text x="588" y="-156" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">1,285</text>
+      <text x="588" y="-126" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">1,428</text>
+      <text x="588" y="-96" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">1,571</text>
+      <text x="588" y="-66" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">1,714</text>
+      <text x="588" y="-36" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">1,857</text>
+      <text x="588" y="-6" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">1,999</text>
+      <text x="588" y="24" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">2,142</text>
+      <text x="588" y="54" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">2,285</text>
+    </g>
+  </g>
+  <g transform="translate(555.20,33)"><path d="M0 -3.60 L1.15 -1.15 L3.60 0 L1.15 1.15 L0 3.60 L-1.15 1.15 L-3.60 0 L-1.15 -1.15 Z" fill="#fab387" class="vitrine-stat-sparkle vitrine-sparkle-0" style="animation-delay:3s"/></g>
+  <g transform="translate(620.80,34)"><path d="M0 -3.40 L1.10 -1.10 L3.40 0 L1.10 1.10 L0 3.40 L-1.10 1.10 L-3.40 0 L-1.10 -1.10 Z" fill="#fab387" class="vitrine-stat-sparkle vitrine-sparkle-1" style="animation-delay:3s"/></g>
+  <g transform="translate(547.20,47)"><path d="M0 -2.80 L0.90 -0.90 L2.80 0 L0.90 0.90 L0 2.80 L-0.90 0.90 L-2.80 0 L-0.90 -0.90 Z" fill="#fab387" class="vitrine-stat-sparkle vitrine-sparkle-2" style="animation-delay:3s"/></g>
+  <g transform="translate(628.80,48)"><path d="M0 -3 L0.95 -0.95 L3 0 L0.95 0.95 L0 3 L-0.95 0.95 L-3 0 L-0.95 -0.95 Z" fill="#fab387" class="vitrine-stat-sparkle vitrine-sparkle-3" style="animation-delay:3s"/></g>
+  <g transform="translate(560,59)"><path d="M0 -2.60 L0.85 -0.85 L2.60 0 L0.85 0.85 L0 2.60 L-0.85 0.85 L-2.60 0 L-0.85 -0.85 Z" fill="#fab387" class="vitrine-stat-sparkle vitrine-sparkle-4" style="animation-delay:3s"/></g>
+  <g transform="translate(618.40,58)"><path d="M0 -3.10 L1 -1 L3.10 0 L1 1 L0 3.10 L-1 1 L-3.10 0 L-1 -1 Z" fill="#fab387" class="vitrine-stat-sparkle vitrine-sparkle-5" style="animation-delay:3s"/></g>
+  <text x="588" y="76" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600" letter-spacing="1.4" fill="#a6adc8">ISSUES</text>
+</g><line x1="672" y1="22" x2="672" y2="76" stroke="#45475a" stroke-width="1"/><g>
+  <circle cx="756" cy="22" r="3.4" fill="#74c7ec" class="vitrine-stat-dot-ring" style="animation-delay:2.20s"/>
+  <circle cx="756" cy="22" r="3.4" fill="#74c7ec" class="vitrine-stat-dot" style="animation-delay:1.80s"/>
+  <circle cx="756" cy="22" r="4.2" fill="#ffffff" class="vitrine-stat-dot-flash" style="animation-delay:2.20s"/>
+  <g clip-path="url(#stats-odo-clip-4)">
+    <g class="vitrine-odo-track vitrine-odo-4">
+      <text x="756" y="-426" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">0</text>
+      <text x="756" y="-396" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">56</text>
+      <text x="756" y="-366" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">112</text>
+      <text x="756" y="-336" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">168</text>
+      <text x="756" y="-306" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">225</text>
+      <text x="756" y="-276" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">281</text>
+      <text x="756" y="-246" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">337</text>
+      <text x="756" y="-216" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">393</text>
+      <text x="756" y="-186" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">449</text>
+      <text x="756" y="-156" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">505</text>
+      <text x="756" y="-126" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">561</text>
+      <text x="756" y="-96" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">617</text>
+      <text x="756" y="-66" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">674</text>
+      <text x="756" y="-36" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">730</text>
+      <text x="756" y="-6" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">786</text>
+      <text x="756" y="24" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">842</text>
+      <text x="756" y="54" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="-0.2" fill="#cdd6f4">898</text>
+    </g>
+  </g>
+  <g transform="translate(733.70,33)"><path d="M0 -3.60 L1.15 -1.15 L3.60 0 L1.15 1.15 L0 3.60 L-1.15 1.15 L-3.60 0 L-1.15 -1.15 Z" fill="#74c7ec" class="vitrine-stat-sparkle vitrine-sparkle-0" style="animation-delay:2.20s"/></g>
+  <g transform="translate(778.30,34)"><path d="M0 -3.40 L1.10 -1.10 L3.40 0 L1.10 1.10 L0 3.40 L-1.10 1.10 L-3.40 0 L-1.10 -1.10 Z" fill="#74c7ec" class="vitrine-stat-sparkle vitrine-sparkle-1" style="animation-delay:2.20s"/></g>
+  <g transform="translate(728.26,47)"><path d="M0 -2.80 L0.90 -0.90 L2.80 0 L0.90 0.90 L0 2.80 L-0.90 0.90 L-2.80 0 L-0.90 -0.90 Z" fill="#74c7ec" class="vitrine-stat-sparkle vitrine-sparkle-2" style="animation-delay:2.20s"/></g>
+  <g transform="translate(783.74,48)"><path d="M0 -3 L0.95 -0.95 L3 0 L0.95 0.95 L0 3 L-0.95 0.95 L-3 0 L-0.95 -0.95 Z" fill="#74c7ec" class="vitrine-stat-sparkle vitrine-sparkle-3" style="animation-delay:2.20s"/></g>
+  <g transform="translate(736.96,59)"><path d="M0 -2.60 L0.85 -0.85 L2.60 0 L0.85 0.85 L0 2.60 L-0.85 0.85 L-2.60 0 L-0.85 -0.85 Z" fill="#74c7ec" class="vitrine-stat-sparkle vitrine-sparkle-4" style="animation-delay:2.20s"/></g>
+  <g transform="translate(776.67,58)"><path d="M0 -3.10 L1 -1 L3.10 0 L1 1 L0 3.10 L-1 1 L-3.10 0 L-1 -1 Z" fill="#74c7ec" class="vitrine-stat-sparkle vitrine-sparkle-5" style="animation-delay:2.20s"/></g>
+  <text x="756" y="76" text-anchor="middle" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600" letter-spacing="1.4" fill="#a6adc8">FOLLOWERS</text>
+</g>
+</svg>
