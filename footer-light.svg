@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="44" viewBox="0 0 840 44" role="img" aria-label="Crafted with Vitrine">
+<defs>
+  <linearGradient id="card-bg" x1="0%" y1="0%" x2="0%" y2="100%">
+    <stop offset="0%" stop-color="#eff1f5"/>
+    <stop offset="100%" stop-color="#e6e9ef"/>
+  </linearGradient>
+  <linearGradient id="cat-accent" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" stop-color="#8839ef"/>
+    <stop offset="50%" stop-color="#1e66f5"/>
+    <stop offset="100%" stop-color="#179299"/>
+  </linearGradient>
+  <linearGradient id="cat-aurora" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" stop-color="#ea76cb"/>
+    <stop offset="25%" stop-color="#8839ef"/>
+    <stop offset="50%" stop-color="#1e66f5"/>
+    <stop offset="75%" stop-color="#179299"/>
+    <stop offset="100%" stop-color="#40a02b"/>
+  </linearGradient>
+  <linearGradient id="cat-sheen" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+    <stop offset="32%" stop-color="#8839ef" stop-opacity="0.18"/>
+    <stop offset="50%" stop-color="#ffffff" stop-opacity="0.65"/>
+    <stop offset="68%" stop-color="#8839ef" stop-opacity="0.18"/>
+    <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="cat-glint" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" stop-color="#8839ef" stop-opacity="0"/>
+    <stop offset="18%" stop-color="#8839ef" stop-opacity="0.15"/>
+    <stop offset="38%" stop-color="#8839ef" stop-opacity="0.72"/>
+    <stop offset="50%" stop-color="#ffffff" stop-opacity="0.92"/>
+    <stop offset="62%" stop-color="#179299" stop-opacity="0.72"/>
+    <stop offset="82%" stop-color="#179299" stop-opacity="0.15"/>
+    <stop offset="100%" stop-color="#179299" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="glint-edge-fade" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" stop-color="black"/>
+    <stop offset="6%" stop-color="white"/>
+    <stop offset="94%" stop-color="white"/>
+    <stop offset="100%" stop-color="black"/>
+  </linearGradient>
+  <clipPath id="footer-clip">
+    <rect x="1.75" y="1.75" width="836.5" height="40.5" rx="9.25"/>
+  </clipPath>
+  <linearGradient id="footer-glass-primary" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+    <stop offset="35%" stop-color="#ffffff" stop-opacity="0.18"/>
+    <stop offset="65%" stop-color="#ffffff" stop-opacity="0.18"/>
+    <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="footer-glass-secondary" x1="0%" y1="0%" x2="100%" y2="0%">
+    <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+    <stop offset="40%" stop-color="#ffffff" stop-opacity="0.09"/>
+    <stop offset="60%" stop-color="#ffffff" stop-opacity="0.09"/>
+    <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+  </linearGradient>
+</defs>
+<style>
+  @keyframes vitrine-footer-sheen {
+    0% { transform: translateX(-80px); opacity: 0; }
+    2% { opacity: 1; }
+    12% { opacity: 1; }
+    14% { transform: translateX(900px); opacity: 0; }
+    100% { transform: translateX(900px); opacity: 0; }
+  }
+  .vitrine-footer-sheen {
+    opacity: 0;
+    animation: vitrine-footer-sheen 20s ease-in-out infinite;
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+
+<!-- Single 1.5px neutral Surface1 outer border -->
+<rect x="1" y="1" width="838" height="42" rx="10" fill="url(#card-bg)" stroke="#bcc0cc" stroke-width="1.5"/>
+
+<!-- Ultra-subtle diagonal dual-band glass pane reflection sweep -->
+<g clip-path="url(#footer-clip)">
+  <g class="vitrine-footer-sheen">
+    <g transform="skewX(-25)">
+      <rect x="0" y="-10" width="28" height="64" fill="url(#footer-glass-primary)"/>
+      <rect x="38" y="-10" width="10" height="64" fill="url(#footer-glass-secondary)"/>
+    </g>
+  </g>
+</g>
+
+<!-- Miniature 20x20 inline glass display cabinet (vitrine) icon -->
+<svg x="18" y="12" width="20" height="20" viewBox="0 0 20 20">
+  <rect x="3" y="2.25" width="14" height="13.5" rx="1.75" fill="#179299" fill-opacity="0.12" stroke="#8839ef" stroke-width="1.35"/>
+  <line x1="5.5" y1="7.5" x2="8.5" y2="4.2" stroke="#179299" stroke-width="1" stroke-linecap="round" opacity="0.7"/>
+  <line x1="8" y1="7.5" x2="9.6" y2="5.7" stroke="#179299" stroke-width="0.9" stroke-linecap="round" opacity="0.45"/>
+  <line x1="3.75" y1="10.25" x2="16.25" y2="10.25" stroke="#1e66f5" stroke-width="1" opacity="0.75"/>
+  <circle cx="12.5" cy="8.25" r="1.25" fill="#1e66f5"/>
+  <rect x="6.5" y="12.25" width="7" height="1.5" rx="0.75" fill="#8839ef" opacity="0.65"/>
+  <line x1="2" y1="15.75" x2="18" y2="15.75" stroke="#8839ef" stroke-width="1.35" stroke-linecap="round"/>
+  <line x1="5" y1="15.75" x2="5" y2="18" stroke="#8839ef" stroke-width="1.35" stroke-linecap="round"/>
+  <line x1="15" y1="15.75" x2="15" y2="18" stroke="#8839ef" stroke-width="1.35" stroke-linecap="round"/>
+</svg>
+
+<!-- Left Crafted with Vitrine wordmark -->
+<text x="48" y="26.5" font-family="'Work Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#6c6f85">Crafted with <tspan font-weight="700" fill="#4c4f69">Vitrine</tspan></text>
+
+<!-- Right muted monospace label -->
+<text x="820" y="26" text-anchor="end" font-family="'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" fill="#9ca0b0">flexiondotorg/flexiondotorg</text>
+</svg>
